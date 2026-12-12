@@ -170,7 +170,7 @@
           semana y por mes, y te muestra cuándo vence cada cuota. Funciona sin internet y sin crear ninguna cuenta.
         </p>
         <div class="acciones">
-          <a class="boton principal" data-app="individual" href="https://github.com/Neflim/cuentas-claras/releases">
+          <a class="boton principal" data-app="individual" href="descargas/cuentas-claras-individual.apk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
             Descargar para Android
           </a>
@@ -241,7 +241,7 @@
             <span class="chip"><i style="background:var(--violeta)"></i>Android · para una persona</span>
             <h3>Cuentas Claras Individual</h3>
             <p>Tus gastos, tu sueldo, tus cuentas y tus deudas. Es la que conviene para la mayoría.</p>
-            <a class="boton principal" data-app="individual" href="https://github.com/Neflim/cuentas-claras/releases">Descargar APK</a>
+            <a class="boton principal" data-app="individual" href="descargas/cuentas-claras-individual.apk">Descargar APK</a>
             <div class="meta" data-version="individual"></div>
           </div>
           <div class="app" data-plataforma="android">
@@ -249,7 +249,7 @@
             <span class="chip"><i style="background:var(--rosa)"></i>Android · para dos</span>
             <h3>Cuentas Claras para dos</h3>
             <p>Para llevar las cuentas en pareja: cada uno con sus cuentas y el resumen de cuánto puso cada uno.</p>
-            <a class="boton" data-app="pareja" href="https://github.com/Neflim/cuentas-claras/releases">Descargar APK</a>
+            <a class="boton" data-app="pareja" href="descargas/cuentas-claras-para-dos.apk">Descargar APK</a>
             <div class="meta" data-version="pareja"></div>
           </div>
           <div class="app" data-plataforma="windows">
@@ -257,8 +257,8 @@
             <span class="chip"><i style="background:var(--celeste)"></i>Windows · para dos</span>
             <h3>Cuentas Claras para PC</h3>
             <p>La versión para dos en la computadora. Usa el mismo formato de datos que la del celular para dos.</p>
-            <a class="boton" data-app="pc" href="https://github.com/Neflim/cuentas-claras/releases/latest/download/cuentas-claras.exe">Descargar .exe</a>
-            <div class="meta"><span data-version="pc"></span> · <a data-app="linux" href="https://github.com/Neflim/cuentas-claras/releases/latest/download/cuentas-claras-linux">Linux</a></div>
+            <a class="boton" data-app="pc" href="descargas/cuentas-claras-pc.zip">Descargar para Windows</a>
+            <div class="meta"><span data-version="pc"></span> · <a data-app="linux" href="descargas/cuentas-claras-linux.tar.gz">Linux</a></div>
           </div>
         </div>
       </div>
@@ -281,8 +281,8 @@
           <div>
             <h3>En la PC (Windows 10 u 11)</h3>
             <ol>
-              <li>Tocá <b>Descargar .exe</b>.</li>
-              <li>Abrí el archivo. No hace falta instalar nada: se usa directo.</li>
+              <li>Tocá <b>Descargar para Windows</b>.</li>
+              <li>Abrí el .zip y pasá <b>cuentas-claras.exe</b> adonde quieras (por ejemplo, al Escritorio). No hace falta instalar nada: se usa directo.</li>
               <li>Si Windows muestra «Windows protegió su PC», tocá <b>Más información</b> y después <b>Ejecutar de todas formas</b>. Aparece porque la app es nueva y no está firmada por una empresa.</li>
             </ol>
           </div>
@@ -314,66 +314,29 @@
   </footer>
 
   <script>
-    // Busca la versión más nueva de cada app en los releases de GitHub. Si no
-    // se puede (sin internet, límite de consultas), los botones llevan a la
-    // lista de releases, que también sirve.
+    // versiones.json lo arma la publicación automática, con la versión más
+    // nueva de cada app. Si no carga, los botones igual bajan el archivo.
     (function () {
-      var REPO = "Neflim/cuentas-claras";
-      var APPS = {
-        individual: { prefijo: "individual-v", archivo: "cuentas-claras-individual.apk" },
-        pareja: { prefijo: "android-v", archivo: "cuentas-claras.apk" },
-        pc: { prefijo: "v", archivo: "cuentas-claras.exe" },
-        linux: { prefijo: "v", archivo: "cuentas-claras-linux" }
-      };
-
       function tamano(bytes) {
         return (bytes / 1048576).toLocaleString("es-AR", { maximumFractionDigits: 1 }) + " MB";
       }
 
-      // individual-v0.2.0-build.14 → «Versión 0.2.0»
-      function version(tag, prefijo) {
-        var resto = tag.slice(prefijo.length).split("-build.");
-        return "Versión " + resto[0];
-      }
-
-      function marcarPlataforma() {
-        var ua = navigator.userAgent;
-        var plataforma = /Android/i.test(ua) ? "android" : /Windows/i.test(ua) ? "windows" : null;
-        if (!plataforma) return;
-        var tarjetas = document.querySelectorAll('.app[data-plataforma="' + plataforma + '"]');
+      var ua = navigator.userAgent;
+      var plataforma = /Android/i.test(ua) ? "android" : /Windows/i.test(ua) ? "windows" : null;
+      if (plataforma) {
         // En el celular se sugiere la individual, que es la más común.
-        if (tarjetas.length) tarjetas[0].classList.add("sugerida");
+        var tarjeta = document.querySelector('.app[data-plataforma="' + plataforma + '"]');
+        if (tarjeta) tarjeta.classList.add("sugerida");
       }
 
-      marcarPlataforma();
-
-      fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=60")
+      fetch("versiones.json", { cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (releases) {
-          Object.keys(APPS).forEach(function (clave) {
-            var app = APPS[clave];
-            var encontrado = null;
-            for (var i = 0; i < releases.length && !encontrado; i++) {
-              var rel = releases[i];
-              var tag = rel.tag_name || "";
-              var esDeEsta = clave === "pc" || clave === "linux"
-                ? /^v\d/.test(tag)
-                : tag.indexOf(app.prefijo) === 0;
-              if (!esDeEsta || rel.draft || !rel.assets) continue;
-              for (var j = 0; j < rel.assets.length; j++) {
-                if (rel.assets[j].name === app.archivo) {
-                  encontrado = { rel: rel, asset: rel.assets[j] };
-                  break;
-                }
-              }
-            }
-            if (!encontrado) return;
-            document.querySelectorAll('[data-app="' + clave + '"]').forEach(function (a) {
-              a.href = encontrado.asset.browser_download_url;
-            });
-            var texto = version(encontrado.rel.tag_name, app.prefijo) + " · " + tamano(encontrado.asset.size);
+        .then(function (versiones) {
+          Object.keys(versiones).forEach(function (clave) {
+            var v = versiones[clave];
+            document.querySelectorAll('[data-app="' + clave + '"]').forEach(function (a) { a.href = v.archivo; });
             document.querySelectorAll('[data-version="' + clave + '"]').forEach(function (el) {
-              el.textContent = texto;
+              el.textContent = "Versión " + v.version + " · " + tamano(v.tamano);
             });
           });
         })

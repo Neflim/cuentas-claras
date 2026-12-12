@@ -1,34 +1,62 @@
 name: Página de descarga
 
-# Publica la carpeta «pagina» en GitHub Pages. Los botones buscan solos la
-# versión más nueva de cada app, así que solo hace falta publicar cuando
-# cambia la página.
+# Publica la página en Cloudflare Pages, con la versión más nueva de cada app
+# adentro. Se actualiza sola cada vez que termina bien una compilación de PC,
+# de Android o de la individual, y cuando cambia la página.
+#
+# Necesita dos secretos del repositorio: CLOUDFLARE_API_TOKEN (un token con
+# permiso «Cloudflare Pages: Edit») y CLOUDFLARE_ACCOUNT_ID. Sin ellos no
+# publica nada y lo avisa.
 on:
   push:
     branches: [main]
-    paths: ["pagina/**", ".github/workflows/pagina.yml"]
+    paths: ["pagina/**", ".github/workflows/pagina.yml", ".github/scripts/preparar_pagina.py"]
+  workflow_run:
+    workflows: ["Compilar y publicar", "Android", "Android Individual"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pagina
   cancel-in-progress: true
 
+env:
+  PROYECTO: cuentas-claras
+
 jobs:
   publicar:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.publicada.outputs.page_url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - name: ¿Está el token de Cloudflare?
+        id: token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Faltan los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID: no se publica la página."
+            echo "hay=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+        if: steps.token.outputs.hay == 'true'
         with:
-          path: pagina
-      - id: publicada
-        uses: actions/deploy-pages@v4
+          ref: main
+
+      - name: Armar la página con las apps
+        if: steps.token.outputs.hay == 'true'
+        run: python3 .github/scripts/preparar_pagina.py
+
+      - name: Publicar en Cloudflare Pages
+        if: steps.token.outputs.hay == 'true'
+        run: |
+          # La primera vez crea el proyecto; después ya existe y sigue de largo.
+          npx --yes wrangler@4 pages project create "$PROYECTO" --production-branch=main || true
+          npx --yes wrangler@4 pages deploy dist --project-name="$PROYECTO" --branch=main --commit-dirty=true
