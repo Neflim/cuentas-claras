@@ -66,9 +66,14 @@ def tocar(patron):
         nodo = buscar(patron, intentos=3)
         if nodo is not None:
             return tocar_nodo(nodo)
-        shell("input swipe 540 1600 540 900 300")
+        cerrar_teclado()
+        shell("input swipe 540 1300 540 600 300")
         time.sleep(1)
     captura("fallo")
+    for n in nodos():
+        visto = [n.get(a, "") for a in ("resource-id", "text", "content-desc")]
+        if any(visto):
+            print("  en pantalla:", visto, n.get("bounds"))
     raise SystemExit(f"No encontré «{patron}» en la pantalla")
 
 
