@@ -20,12 +20,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.Borrable
 import io.github.neflim.cuentasclaras.CuentasViewModel
+import io.github.neflim.cuentasclaras.conSaldoO
 import io.github.neflim.cuentasclaras.nucleo.Deuda
-import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.Urgencia
 import io.github.neflim.cuentasclaras.nucleo.completa
 import io.github.neflim.cuentasclaras.nucleo.corta
 import io.github.neflim.cuentasclaras.nucleo.formatear
+import io.github.neflim.cuentasclaras.nucleo.parsearMonto
 import io.github.neflim.cuentasclaras.nucleo.vencimiento
 
 @Composable
@@ -48,24 +49,49 @@ fun PantallaDeudas(vm: CuentasViewModel) {
         item {
             Tarjeta {
                 Titulo("Nueva deuda")
-                Nota("Las compras con plata prestada se agregan solas. Usá esto para otras deudas.")
+                Nota("Las compras con tarjeta o con plata prestada se agregan solas. Usá esto para otras deudas.")
                 Campo(
                     f.acreedor, { f.acreedor = it }, "¿A quién?", "deuda-acreedor",
                     Modifier.fillMaxWidth(), mayusculas = KeyboardCapitalization.Words,
                 )
                 Campo(f.motivo, { f.motivo = it }, "¿Por qué? (opcional)", "deuda-motivo", Modifier.fillMaxWidth())
-                CampoMonto(f.monto, { f.monto = it }, "deuda-monto", Modifier.fillMaxWidth(), "¿Cuánto?")
-                VistaPrevia(f.monto)
+                Selector(listOf(false to "Un solo pago", true to "En cuotas"), f.enCuotas) { f.enCuotas = it }
+                if (f.enCuotas) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Nota("¿Cuántas cuotas?")
+                            Campo(f.cuotas, { f.cuotas = it }, "12", "deuda-cuotas", Modifier.fillMaxWidth(), numerico = true)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Nota("¿Cuál pagan ahora?")
+                            Campo(
+                                f.cuotaActual, { f.cuotaActual = it }, "1", "deuda-cuota-actual",
+                                Modifier.fillMaxWidth(), numerico = true,
+                            )
+                        }
+                    }
+                    Nota("Si recién empieza, es la 1. Si ya pagaron 3, es la 4.")
+                    CampoMonto(f.monto, { f.monto = it }, "deuda-monto", Modifier.fillMaxWidth(), "¿Cuánto es cada cuota?")
+                    val total = runCatching { parsearMonto(f.monto) * (f.cuotas.trim().toIntOrNull() ?: 0) }.getOrNull()
+                    if (total != null && total > 0) Nota("Total de las cuotas: ${formatear(total)}")
+                } else {
+                    CampoMonto(f.monto, { f.monto = it }, "deuda-monto", Modifier.fillMaxWidth(), "¿Cuánto?")
+                    VistaPrevia(f.monto)
+                }
                 Boton(
-                    f.vence?.let { "Pagar el ${completa(it)}" } ?: "¿Cuándo pagar?",
+                    f.vence?.let { (if (f.enCuotas) "Esa cuota vence el " else "Pagar el ") + completa(it) }
+                        ?: if (f.enCuotas) "¿Cuándo vence esa cuota?" else "¿Cuándo pagar?",
                     { eligiendoFecha = true },
                     Modifier.fillMaxWidth(),
                 )
-                Nota("¿Sumar la plata a un saldo?")
-                Selector<Persona?>(
-                    listOf(null to "No", Persona.Yo to libro.nombreYo, Persona.Ella to libro.nombreElla),
-                    f.entroA,
-                ) { f.entroA = it }
+                if (!f.enCuotas) {
+                    Nota("¿Les dieron la plata? Elegí a qué cuenta entró")
+                    Opciones(
+                        listOf(Opcion<Long?>(null, "No")) + libro.opcionesConSaldo().map { Opcion<Long?>(it.valor, it.nombre, it.color) },
+                        f.entroA,
+                        "deuda-entro",
+                    ) { f.entroA = it }
+                }
                 BotonPrincipal("Anotar deuda", { vm.anotarDeuda() }, Modifier.fillMaxWidth())
             }
         }
@@ -83,7 +109,7 @@ private fun TarjetaDeuda(vm: CuentasViewModel, d: Deuda) {
     val libro = vm.libro
     val saldada = d.restante == 0L
     val pagando = !saldada && vm.pago.deudaId == d.id
-    val vence = d.vence
+    val vence = d.proximoVence
     val (cuando, color) = when {
         saldada -> "Pagada" to Verde
         vence == null -> "Sin fecha de pago" to Gris
@@ -102,25 +128,28 @@ private fun TarjetaDeuda(vm: CuentasViewModel, d: Deuda) {
     Tarjeta {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Titulo(d.acreedor)
+                val tarjeta = d.tarjeta?.let { libro.cuenta(it) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (tarjeta != null) Punto(colorDe(tarjeta))
+                    Titulo(tarjeta?.let { libro.etiqueta(it.id) } ?: d.acreedor)
+                }
                 Nota(if (d.motivo.isEmpty()) desde else "${d.motivo} · $desde")
-                Nota(cuando, color = color)
+                if (d.enCuotas) {
+                    val estado = if (saldada) "${d.cuotas} cuotas pagadas" else "Cuota ${d.cuotaActual} de ${d.cuotas}"
+                    Nota("$estado · ${formatear(d.valorCuota)} cada una", color = Texto)
+                }
+                Nota(if (!saldada && d.enCuotas && vence != null) "Próxima: $cuando" else cuando, color = color)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Titulo(formatear(if (saldada) d.monto else d.restante))
-                if (!saldada && d.pagado > 0) Nota("de ${formatear(d.monto)}")
+                if (!saldada && d.restante < d.monto) Nota("de ${formatear(d.monto)}")
             }
         }
 
         if (pagando) {
             CampoMonto(vm.pago.monto, { vm.pago.monto = it }, "pago-monto", Modifier.fillMaxWidth(), "¿Cuánto pagaste?")
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Nota("sale de")
-                Selector(Persona.entries.map { it to libro.nombre(it) }, vm.pago.de) { vm.pago.de = it }
-            }
+            Nota("Sale de")
+            Opciones(libro.opcionesConSaldo(), libro.conSaldoO(vm.pago.de), "pago-de") { vm.pago.de = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Boton("Cancelar", { vm.pago.deudaId = null })
                 BotonPrincipal("Confirmar pago", { vm.confirmarPago() }, Modifier.weight(1f))
@@ -146,7 +175,7 @@ private fun TarjetaDeuda(vm: CuentasViewModel, d: Deuda) {
             val que = Borrable(Borrable.Tipo.Pago, p.id)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Nota(
-                    "Pagado ${formatear(p.monto)} · ${corta(p.fecha.toLocalDate())} · ${libro.nombre(p.de)}",
+                    "Pagado ${formatear(p.monto)} · ${corta(p.fecha.toLocalDate())} · ${libro.etiqueta(p.de)}",
                     Modifier.weight(1f),
                 )
                 BotonBorrar(vm.aConfirmar == que, { vm.aConfirmar = que }, { vm.borrar(que) })

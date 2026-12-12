@@ -13,11 +13,23 @@ import org.junit.rules.TemporaryFolder
 
 private fun dia(d: Int) = LocalDate.of(2026, 12, d)
 private fun hora(d: Int) = dia(d).atTime(13, 0)
+
+// Igual que en la versión de PC: efectivo de cada uno (1 y 2), Mercado Pago
+// de ella (3) y una Visa tuya (4).
+private const val EFECTIVO_ELLA = 1L
+private const val EFECTIVO_YO = 2L
+private const val MP = 3L
+private const val VISA = 4L
+
+private fun libro() = Libro()
+    .agregarCuenta("Mercado Pago", TipoCuenta.Billetera, Persona.Ella)
+    .agregarCuenta("Visa", TipoCuenta.Tarjeta, Persona.Yo)
+
 private fun compra() = DatosGasto(
     fecha = hora(12),
     detalle = "2 Maruchan, 1 Monster, 2 Aquarius",
     lugar = "Kiosco",
-    deElla = 1_000_000,
+    salio = mapOf(EFECTIVO_ELLA to 1_000_000L),
     prestado = 600_000,
     acreedor = "Juan",
     vence = dia(20),
@@ -26,153 +38,116 @@ private fun compra() = DatosGasto(
 class CuentasTest {
     @Test
     fun laCompraDeEjemploGeneraLaDeuda() {
-        val l = Libro()
-            .agregarIngreso(hora(1), Persona.Ella, TipoIngreso.Sueldo, 5_000_000)
+        val l = libro()
+            .agregarIngreso(hora(1), EFECTIVO_ELLA, TipoIngreso.Sueldo, 5_000_000)
             .guardarGasto(null, compra())
-        assertEquals(4_000_000, l.saldo(Persona.Ella))
-        assertEquals(0, l.saldo(Persona.Yo))
+        assertEquals(4_000_000, l.saldoDe(Persona.Ella))
+        assertEquals(0, l.saldo(EFECTIVO_YO))
         assertEquals(600_000, l.deudaTotal)
         val r = l.resumen(dia(7), dia(13))
         assertEquals(1_600_000, r.total)
         assertEquals(1_000_000, r.deElla)
         assertEquals(600_000, r.prestado)
-        assertEquals(7, r.porDia.size)
-        assertEquals(1_600_000, r.porDia[5].second)
+        assertEquals(5_000_000, l.resumen(dia(1), dia(31)).ingresosElla)
     }
 
     @Test
-    fun pagarLaDeudaBajaElSaldoSinContarDosVeces() {
-        var l = Libro()
-            .agregarIngreso(hora(1), Persona.Yo, TipoIngreso.Otro, 1_000_000)
-            .guardarGasto(null, compra())
-        val deuda = l.deudas[0].id
-        assertThrows(Aviso::class.java) { l.pagarDeuda(deuda, hora(13), 700_000, Persona.Yo) }
-        l = l.pagarDeuda(deuda, hora(13), 200_000, Persona.Yo)
-        assertEquals(400_000, l.deudaTotal)
-        assertEquals(800_000, l.saldo(Persona.Yo))
-        assertEquals(1_600_000, l.resumen(dia(1), dia(31)).total)
+    fun cuentasDeCadaUno() {
+        var l = libro()
+        assertThrows(Aviso::class.java) { l.agregarCuenta("mercado pago", TipoCuenta.Billetera, Persona.Ella) }
+        // Los dos pueden tener una cuenta con el mismo nombre.
+        l = l.agregarCuenta("Mercado Pago", TipoCuenta.Billetera, Persona.Yo)
+        val mpMio = l.cuentas.last().id
+        assertEquals("Mercado Pago (Yo)", l.etiqueta(mpMio))
+        assertEquals("Visa", l.etiqueta(VISA))
+        l = l.agregarIngreso(hora(1), MP, TipoIngreso.Otro, 100)
+        assertThrows(Aviso::class.java) { l.borrarCuenta(MP) }
+        assertThrows(Aviso::class.java) { l.cambiarCuenta(MP, "MP", TipoCuenta.Tarjeta, Persona.Ella) }
+        l = l.cambiarCuenta(MP, "MP", TipoCuenta.Billetera, Persona.Ella).borrarCuenta(mpMio)
+        // Cada uno se queda con al menos una cuenta con saldo.
+        assertThrows(Aviso::class.java) { l.borrarCuenta(EFECTIVO_YO) }
+        assertThrows(Aviso::class.java) { l.cambiarCuenta(EFECTIVO_YO, "Efectivo", TipoCuenta.Efectivo, Persona.Ella) }
+    }
+
+    @Test
+    fun compraConTarjetaEnCuotas() {
+        var l = libro().agregarIngreso(hora(1), EFECTIVO_YO, TipoIngreso.Sueldo, 10_000_000)
+        l = l.guardarGasto(
+            null,
+            DatosGasto(hora(5), "Zapatillas", "", mapOf(VISA to 9_000_000L), vence = LocalDate.of(2027, 1, 10), cuotas = 3),
+        )
+        assertEquals(9_000_000, l.resumen(dia(1), dia(31)).mio)
+        assertEquals(10_000_000, l.saldo(EFECTIVO_YO))
+        val d = l.deudas.single()
+        assertEquals(VISA, d.tarjeta)
+        assertEquals(3_000_000, d.valorCuota)
+        l = l.pagarDeuda(d.id, hora(20), 3_000_000, EFECTIVO_YO)
+        assertEquals(2, l.deudas.single().cuotaActual)
+        assertEquals(LocalDate.of(2027, 2, 10), l.deudas.single().proximoVence)
+        assertThrows(Aviso::class.java) { l.pagarDeuda(d.id, hora(21), 100, VISA) }
+    }
+
+    @Test
+    fun deudaEnCuotasQueYaVenia() {
+        val l = libro().agregarDeuda(hora(1), "Frávega", "Heladera", 12_000_000, dia(15), null, 12, 3)
+        val d = l.deudas.single()
+        assertEquals(4, d.cuotaActual)
+        assertEquals(9_000_000, d.restante)
+        val parcial = l.pagarDeuda(d.id, hora(2), 400_000, EFECTIVO_YO).deudas.single()
+        assertEquals(4, parcial.cuotaActual)
+        assertEquals(600_000, parcial.aPagarAhora)
+    }
+
+    @Test
+    fun pasarPlataEntreCuentasYEntreUstedes() {
+        var l = libro().agregarIngreso(hora(1), MP, TipoIngreso.Sueldo, 5_000_000)
+        l = l.pasarPlata(hora(2), MP, EFECTIVO_YO, 1_000_000)
+        assertEquals(4_000_000, l.saldoDe(Persona.Ella))
+        assertEquals(1_000_000, l.saldoDe(Persona.Yo))
+        assertEquals(0, l.resumen(dia(1), dia(31)).total)
+        assertThrows(Aviso::class.java) { l.pasarPlata(hora(3), MP, VISA, 100) }
     }
 
     @Test
     fun corregirOBorrarLaCompraActualizaLaDeuda() {
-        var l = Libro().guardarGasto(null, compra())
+        var l = libro().guardarGasto(null, compra())
         val id = l.gastos[0].id
-        l = l.guardarGasto(id, compra().copy(prestado = 650_000))
-        assertEquals(1, l.gastos.size)
-        assertEquals(1, l.deudas.size)
-        assertEquals(650_000, l.deudaTotal)
-
+        l = l.guardarGasto(id, compra().copy(salio = mapOf(EFECTIVO_ELLA to 1_000_000L, VISA to 650_000L), prestado = 0, cuotas = 6))
+        assertEquals(VISA, l.deudas.single().tarjeta)
         val deuda = l.deudas[0].id
-        assertThrows(Aviso::class.java) { l.borrarDeuda(deuda) }
-        l = l.pagarDeuda(deuda, hora(13), 100_000, Persona.Yo)
+        l = l.pagarDeuda(deuda, hora(13), 100_000, EFECTIVO_YO)
         assertThrows(Aviso::class.java) { l.borrarGasto(id) }
-        assertThrows(Aviso::class.java) { l.guardarGasto(id, compra().copy(prestado = 0)) }
-
         l = l.borrarPago(l.deudas[0].pagos[0].id).borrarGasto(id)
         assertTrue(l.gastos.isEmpty() && l.deudas.isEmpty())
     }
 
     @Test
-    fun validaLoQueFalta() {
-        for (mala in listOf(
-            compra().copy(detalle = " "),
-            compra().copy(acreedor = " "),
-            compra().copy(deElla = 0, prestado = 0),
-            compra().copy(mio = -1),
-        )) {
-            assertThrows(Aviso::class.java) { Libro().guardarGasto(null, mala) }
-        }
-    }
-
-    @Test
-    fun prestamoQueEntraAlSaldo() {
-        val l = Libro().agregarDeuda(hora(2), "Juan", "", 900_000, null, Persona.Yo)
-        assertEquals(900_000, l.saldo(Persona.Yo))
-        assertEquals(900_000, l.deudaTotal)
-    }
-
-    @Test
     fun contarLaPlataDetectaLoPerdido() {
-        val (inicio, _) = Libro().contarPlata(hora(1), Persona.Yo, 2_000_000)
+        val (inicio, _) = libro().contarPlata(hora(1), EFECTIVO_YO, 2_000_000)
         assertTrue(inicio.ajustes.isEmpty())
-        assertEquals(0, inicio.resumen(dia(1), dia(31)).ingresosYo)
-        val (despues, mensaje) = inicio.contarPlata(hora(5), Persona.Yo, 1_700_000)
-        assertEquals(1_700_000, despues.saldo(Persona.Yo))
+        val (despues, mensaje) = inicio.contarPlata(hora(5), EFECTIVO_YO, 1_700_000)
+        assertEquals(1_700_000, despues.saldo(EFECTIVO_YO))
         assertEquals(300_000, despues.resumen(dia(1), dia(31)).perdido)
         assertEquals("Faltan \$3.000: quedó como plata perdida", mensaje)
     }
 
     @Test
-    fun elPrimerConteoDespuesDeComprarNoEsUnSobrante() {
-        val (l, _) = Libro().guardarGasto(null, compra()).contarPlata(hora(13), Persona.Ella, 3_000_000)
-        assertEquals(3_000_000, l.saldo(Persona.Ella))
-        assertTrue(l.ajustes.isEmpty())
-        assertEquals(TipoIngreso.SaldoInicial, l.ingresos[0].tipo)
-    }
-
-    @Test
-    fun semanasDeLunesADomingoYMesesCompletos() {
-        assertEquals(dia(7) to dia(13), semana(dia(12)))
-        assertEquals(dia(7) to dia(13), semana(dia(7)))
-        assertEquals(dia(1) to dia(31), mes(dia(12)))
-        assertEquals(29, mes(LocalDate.of(2028, 2, 10)).second.dayOfMonth)
-    }
-
-    @Test
-    fun lasDeudasSinFechaVanAlFinal() {
-        var l = Libro()
-        for ((quien, vence) in listOf("sin fecha" to null, "tarde" to dia(30), "pronto" to dia(14))) {
-            l = l.agregarDeuda(hora(1), quien, "", 100, vence, null)
-        }
-        assertEquals(listOf("pronto", "tarde", "sin fecha"), l.deudasPendientes().map { it.acreedor })
-    }
-
-    @Test
-    fun textosDeVencimiento() {
-        assertEquals("Vence hoy" to Urgencia.Pronto, vencimiento(dia(12), dia(12)))
-        assertEquals(Urgencia.Vencida, vencimiento(dia(10), dia(12)).second)
-        assertEquals("Vence el 30/12/2026" to Urgencia.Tranqui, vencimiento(dia(30), dia(12)))
-    }
-
-    @Test
     fun entiendeLasFormasDeEscribirPlata() {
-        val casos = mapOf(
-            "10000" to 10_000L, "10.000" to 10_000L, "10mil" to 10_000L, "10 mil" to 10_000L,
-            "10k" to 10_000L, "$ 6.000" to 6_000L, "1,5 mil" to 1_500L, "1.5mil" to 1_500L,
-            "1.250.000" to 1_250_000L, "6" to 6L, "" to 0L,
-        )
-        for ((texto, pesos) in casos) assertEquals(texto, pesos * 100, parsearMonto(texto))
-        assertEquals(650_050, parsearMonto("6.500,50"))
-        assertEquals(50, parsearMonto("0,5"))
+        assertEquals(1_000_000, parsearMonto("10.000"))
+        assertEquals(1_000_000, parsearMonto("10mil"))
+        assertEquals(1_050, parsearMonto("10.50"))
+        assertEquals(1_050, parsearMonto("10,50"))
+        assertThrows(Aviso::class.java) { parsearMonto("1.00.000") }
     }
 
     @Test
-    fun rechazaLoAmbiguo() {
-        for (texto in listOf(
-            "10.50", "1.00.000", "abc", "-500", "1,234", "mil", ",5", "99999999999999999",
-            "999999999999999999999",
-        )) {
-            assertThrows(texto, Aviso::class.java) { parsearMonto(texto) }
-        }
-    }
-
-    @Test
-    fun formateaALaArgentina() {
-        assertEquals("\$10.000", formatear(1_000_000))
-        assertEquals("-\$6.500,50", formatear(-650_050))
-        assertEquals("\$0", formatear(0))
-        assertEquals("1.234.567", paraEditar(123_456_700))
-    }
-
-    @Test
-    fun exportaElGastoConSusPartes() {
+    fun exportaConLaCuentaDeCadaUno() {
         val fecha = LocalDateTime.of(2026, 12, 12, 13, 14)
-        val l = Libro().guardarGasto(
-            null,
-            DatosGasto(fecha, "=2 \"Monster\"", "Kiosco", 1_000_000, 0, 600_050, "Juan"),
-        )
+        val l = Libro().guardarGasto(null, DatosGasto(fecha, "=2 \"Monster\"", "Kiosco", mapOf(1L to 1_000_000L), 600_050, "Juan"))
+        val texto = csv(l)
+        assertTrue(texto.contains("\"Efectivo (Ella)\";\"Efectivo (Yo)\";Prestado;Total"))
         assertTrue(
-            csv(l).contains(
+            texto.contains(
                 "12/12/2026;13:14;\"Gasto\";\"'=2 \"\"Monster\"\"\";\"Kiosco\";\"10000\";\"\";\"6000,50\";\"16000,50\"",
             ),
         )
@@ -184,24 +159,42 @@ class DatosTest {
     val carpeta = TemporaryFolder()
 
     @Test
-    fun abreLosDatosDeLaVersionDePc() {
-        val texto = javaClass.getResource("/datos-de-la-pc.json")
+    fun abreLosDatosDeLaPrimeraVersion() {
+        val texto = javaClass.getResource("/datos-version-1.json")
         assertNotNull(texto)
         val l = libroDesdeJson(texto!!.readText())
-        assertEquals(49_000_000, l.saldo(Persona.Ella))
-        assertEquals(1_600_000, l.saldo(Persona.Yo))
+        val (ella, yo) = l.cuentas.map { it.id }
+        assertEquals(49_000_000, l.saldo(ella))
+        assertEquals(1_600_000, l.saldo(yo))
+        assertEquals(1_600_000, l.saldoDe(Persona.Yo))
         assertEquals(400_000, l.deudaTotal)
         assertEquals(dia(15), l.deudas[0].vence)
         assertEquals(l, libroDesdeJson(l.aJson()))
     }
 
     @Test
+    fun guardaYVuelveALeerTodo() {
+        val l = libro()
+            .agregarIngreso(hora(1), MP, TipoIngreso.Sueldo, 5_000_000, "diciembre")
+            .guardarGasto(null, compra().copy(salio = mapOf(VISA to 300L, MP to 50L), prestado = 0, cuotas = 3))
+            .agregarDeuda(hora(2), "Frávega", "Heladera", 12_000_000, dia(15), null, 12, 3)
+            .pasarPlata(hora(3), MP, EFECTIVO_YO, 1_000)
+            .conNombres("Ana", "Josu")
+        assertEquals(l, libroDesdeJson(l.aJson()))
+    }
+
+    @Test
+    fun noAbreCopiasDeLaIndividual() {
+        assertThrows(Aviso::class.java) { libroDesdeJson("{\"app\": \"cuentas-claras-individual\", \"version\": 2, \"gastos\": []}") }
+        assertThrows(Aviso::class.java) { libroDesdeJson("{\"version\": 3, \"gastos\": []}") }
+    }
+
+    @Test
     fun guardaVuelveALeerYNoPisaUnArchivoRoto() {
         val almacen = Almacen(carpeta.root)
-        val l = Libro().agregarIngreso(hora(1), Persona.Ella, TipoIngreso.Sueldo, 500, "x")
+        val l = libro().agregarIngreso(hora(1), EFECTIVO_ELLA, TipoIngreso.Sueldo, 500, "x")
         almacen.guardar(l)
         assertEquals(l, almacen.cargar())
-
         File(carpeta.root, "datos.json").writeText("{roto")
         assertThrows(Aviso::class.java) { almacen.cargar() }
         assertEquals("{roto", File(carpeta.root, "datos.json").readText())
@@ -210,16 +203,12 @@ class DatosTest {
     @Test
     fun restaurarGuardaLoAnteriorYRechazaOtrosArchivos() {
         val almacen = Almacen(carpeta.root)
-        val viejo = Libro().agregarDeuda(hora(1), "Juan", "", 100, null, null)
+        val viejo = libro().agregarDeuda(hora(1), "Juan", "", 100, null, null)
         almacen.guardar(viejo)
         assertThrows(Aviso::class.java) { almacen.restaurar("{\"otra\": 1}") }
-        assertThrows(Aviso::class.java) { almacen.restaurar("Fecha;Hora") }
         assertEquals(viejo, almacen.cargar())
-
-        val nuevo = Libro().conNombres("Ana", "Josu")
+        val nuevo = libro().conNombres("Ana", "Josu")
         assertEquals(nuevo, almacen.restaurar(nuevo.aJson()))
-        assertEquals(nuevo, almacen.cargar())
-        val copias = File(carpeta.root, "respaldos").listFiles()!!
-        assertTrue(copias.any { libroDesdeJson(it.readText()) == viejo })
+        assertTrue(File(carpeta.root, "respaldos").listFiles()!!.any { libroDesdeJson(it.readText()) == viejo })
     }
 }

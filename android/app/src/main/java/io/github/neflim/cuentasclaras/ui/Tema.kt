@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import io.github.neflim.cuentasclaras.nucleo.Cuenta
+import io.github.neflim.cuentasclaras.nucleo.Libro
 import io.github.neflim.cuentasclaras.nucleo.Persona
 
 // Los mismos colores que la versión de PC.
@@ -22,6 +24,12 @@ val Blanco = Color(0xFFF2F2F2)
 val Negro = Color(0xFF0A0A0A)
 
 fun colorDe(persona: Persona) = if (persona == Persona.Ella) Rosa else Celeste
+
+/** Cada cuenta tiene el color de su dueño. */
+fun colorDe(cuenta: Cuenta) = colorDe(cuenta.dueno)
+
+/** Las cuentas que tienen saldo, para elegir de dónde sale o adónde entra la plata. */
+fun Libro.opcionesConSaldo(): List<Opcion<Long>> = cuentasConSaldo.map { Opcion(it.id, etiqueta(it.id), colorDe(it)) }
 
 @Composable
 fun Tema(contenido: @Composable () -> Unit) {

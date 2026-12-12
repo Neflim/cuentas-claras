@@ -48,8 +48,8 @@ private fun vistaResumen(context: Context): RemoteViews {
     }
 
     fun saldo(persona: Persona, nombre: Int, monto: Int) {
-        val cargada = libro.tienePlataCargada(persona)
-        val valor = libro.saldo(persona)
+        val cargada = libro.personaCargada(persona)
+        val valor = libro.saldoDe(persona)
         vista.setTextViewText(nombre, libro.nombre(persona))
         vista.setTextViewText(monto, if (cargada) formatear(valor) else "—")
         vista.setTextColor(monto, Color.parseColor(if (cargada && valor < 0) "#FF8C97" else "#EDEDED"))
@@ -67,9 +67,9 @@ private fun vistaResumen(context: Context): RemoteViews {
     var texto = "Sin deudas"
     var color = "#8A8A8A"
     if (libro.deudaTotal > 0) {
-        texto = "Debés ${formatear(libro.deudaTotal)}"
+        texto = "Deben ${formatear(libro.deudaTotal)}"
         color = "#F5B942"
-        val proxima = libro.deudasPendientes().firstOrNull()?.vence
+        val proxima = libro.deudasPendientes().firstOrNull()?.proximoVence
         if (proxima != null) {
             val (cuando, urgencia) = vencimiento(proxima, hoy)
             texto += " · $cuando"

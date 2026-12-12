@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.Borrable
 import io.github.neflim.cuentasclaras.CuentasViewModel
 import io.github.neflim.cuentasclaras.nucleo.Gasto
+import io.github.neflim.cuentasclaras.nucleo.Libro
+import io.github.neflim.cuentasclaras.nucleo.PRESTADA
 import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.completa
 import io.github.neflim.cuentasclaras.nucleo.corta
@@ -44,6 +45,11 @@ import java.time.LocalTime
 import kotlinx.coroutines.delay
 
 private enum class Dialogo { Fecha, Hora, Vence }
+
+/** Todas las cuentas (tarjetas incluidas) y «Prestada». */
+private fun fuentes(libro: Libro): List<Opcion<Long?>> =
+    libro.cuentas.map { Opcion<Long?>(it.id, libro.etiqueta(it.id), colorDe(it)) } +
+        Opcion<Long?>(PRESTADA, "Prestada", Ambar)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -70,8 +76,11 @@ fun PantallaAnotar(vm: CuentasViewModel) {
         if (f.editando != null) lista.scrollToItem(0)
     }
 
-    val total = listOf(f.deElla, f.mio, f.prestado).sumOf { runCatching { parsearMonto(it) }.getOrDefault(0L) }
+    val total = f.partes.sumOf { runCatching { parsearMonto(it.monto) }.getOrDefault(0L) }
     val deHoy = libro.gastos.filter { it.fecha.toLocalDate() == vm.hoy }.sortedByDescending { it.fecha }
+    val tarjeta = f.partes.mapNotNull { p -> p.fuente?.let { libro.cuenta(it) } }.firstOrNull { it.esTarjeta }
+    val prestada = f.partes.any { it.fuente == PRESTADA }
+    val cargada = Persona.entries.any { libro.personaCargada(it) }
 
     Pagina(lista) {
         item {
@@ -81,18 +90,19 @@ fun PantallaAnotar(vm: CuentasViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (p in Persona.entries) {
-                    val cargada = libro.tienePlataCargada(p)
-                    val saldo = libro.saldo(p)
-                    val cuanto = if (cargada) formatear(saldo) else "sin cargar"
-                    Chip(colorDe(p), "${libro.nombre(p)}: $cuanto", if (cargada && saldo < 0) Rojo else Texto)
+                    val tiene = libro.personaCargada(p)
+                    val saldo = libro.saldoDe(p)
+                    val cuanto = if (tiene) formatear(saldo) else "sin cargar"
+                    Chip(colorDe(p), "${libro.nombre(p)}: $cuanto", if (tiene && saldo < 0) Rojo else Texto)
                 }
-                if (libro.deudaTotal > 0) Chip(Ambar, "Debés ${formatear(libro.deudaTotal)}")
+                if (libro.deudaTotal > 0) Chip(Ambar, "Deben ${formatear(libro.deudaTotal)}")
             }
         }
-        if (!libro.tienePlataCargada(Persona.Ella)) {
+        if (!cargada) {
             item {
                 Nota(
-                    "Para ver cuánto les queda, cargá en «Plata» cuánto tienen hoy.",
+                    "Para ver cuánto les queda, carguen en «Plata» cuánto tienen hoy y agreguen sus cuentas " +
+                        "(Mercado Pago, banco, tarjeta…).",
                     Modifier.fillMaxWidth(),
                     centrada = true,
                 )
@@ -114,19 +124,49 @@ fun PantallaAnotar(vm: CuentasViewModel) {
         item {
             Tarjeta {
                 Titulo("¿De dónde salió la plata?")
-                FilaMonto(libro.nombreElla, Rosa, f.deElla, { f.deElla = it }, "monto-ella")
-                FilaMonto(libro.nombreYo, Celeste, f.mio, { f.mio = it }, "monto-yo")
-                FilaMonto("Prestada", Ambar, f.prestado, { f.prestado = it }, "monto-prestado")
-                if (f.prestado.isNotBlank()) {
-                    Campo(
-                        f.acreedor, { f.acreedor = it }, "¿Quién te prestó?", "acreedor",
-                        Modifier.fillMaxWidth(), mayusculas = KeyboardCapitalization.Words,
-                    )
-                    Boton(
-                        f.vence?.let { "Devolver el ${completa(it)}" } ?: "¿Cuándo hay que devolver?",
-                        { dialogo = Dialogo.Vence },
-                        Modifier.fillMaxWidth(),
-                    )
+                f.partes.forEachIndexed { i, parte ->
+                    if (i > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Nota("Y otra parte de", Modifier.weight(1f))
+                            BotonIcono(Iconos.Tacho, "Quitar") { vm.quitarParte(i) }
+                        }
+                    }
+                    Opciones(fuentes(libro), parte.fuente, "fuente-$i") { parte.fuente = it }
+                    CampoMonto(parte.monto, { parte.monto = it }, "monto-$i", Modifier.fillMaxWidth(), "¿Cuánto?")
+                    VistaPrevia(parte.monto)
+                }
+                Boton("+ Pagué una parte con otra cuenta", { vm.agregarParte() }, Modifier.fillMaxWidth())
+
+                if (tarjeta != null || prestada) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Titulo(if (tarjeta != null) "Con ${tarjeta.nombre}" else "Plata prestada")
+                        if (prestada && tarjeta == null) {
+                            Campo(
+                                f.acreedor, { f.acreedor = it }, "¿Quién te prestó?", "acreedor",
+                                Modifier.fillMaxWidth(), mayusculas = KeyboardCapitalization.Words,
+                            )
+                        }
+                        val comunes = listOf("1", "3", "6", "12")
+                        val otra = f.cuotas.trim() !in comunes
+                        Nota("¿En cuántas cuotas?")
+                        Opciones(
+                            comunes.map { Opcion(it, it) } + Opcion("otra", "Otra"),
+                            if (otra) "otra" else f.cuotas.trim(),
+                            "cuotas",
+                        ) { f.cuotas = if (it == "otra") "" else it }
+                        if (otra) {
+                            Campo(
+                                f.cuotas, { f.cuotas = it }, "¿Cuántas?", "cuotas-otra",
+                                Modifier.fillMaxWidth(), numerico = true,
+                            )
+                        }
+                        Boton(
+                            f.vence?.let { "Primera cuota: ${completa(it)}" }
+                                ?: if (tarjeta != null) "¿Cuándo vence la primera cuota?" else "¿Cuándo hay que devolver?",
+                            { dialogo = Dialogo.Vence },
+                            Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Boton(
@@ -165,7 +205,7 @@ fun PantallaAnotar(vm: CuentasViewModel) {
         Dialogo.Fecha -> ElegirFecha(f.fecha ?: vm.hoy, { f.fecha = it }, { dialogo = null }, "Hoy")
         Dialogo.Hora -> ElegirHora(f.hora ?: LocalTime.now(), { f.hora = it }, { dialogo = null })
         Dialogo.Vence -> ElegirFecha(
-            f.vence ?: vm.hoy.plusWeeks(1),
+            f.vence ?: vm.hoy.plusMonths(1),
             { f.vence = it },
             { dialogo = null },
             "Sin fecha",
@@ -174,42 +214,25 @@ fun PantallaAnotar(vm: CuentasViewModel) {
     }
 }
 
-@Composable
-private fun FilaMonto(
-    nombre: String,
-    color: Color,
-    valor: String,
-    alCambiar: (String) -> Unit,
-    etiqueta: String,
-) {
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.width(92.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Punto(color)
-                Text(nombre, fontSize = 13.sp, maxLines = 1)
-            }
-            CampoMonto(valor, alCambiar, etiqueta, Modifier.weight(1f))
-        }
-        VistaPrevia(valor, Modifier.padding(start = 100.dp, top = 3.dp))
-    }
-}
-
 /** Una compra en una lista, con sus botones de corregir y borrar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilaGasto(vm: CuentasViewModel, g: Gasto) {
     val libro = vm.libro
-    val acreedor = libro.deudas.firstOrNull { it.gastoId == g.id }?.acreedor?.let { " ($it)" }.orEmpty()
+    val deuda = libro.deudas.firstOrNull { it.gastoId == g.id }
+    val enCuotas = if (deuda != null && deuda.enCuotas) " · ${deuda.cuotas} cuotas" else ""
     val cuando = "${corta(g.fecha.toLocalDate())} ${hora(g.fecha)}" +
         if (g.lugar.isEmpty()) "" else " · ${g.lugar}"
-    val partes = listOf(
-        Triple(g.deElla, Rosa, libro.nombreElla),
-        Triple(g.mio, Celeste, libro.nombreYo),
-        Triple(g.prestado, Ambar, "Prestada$acreedor"),
+    val partes = g.salio.map { (id, monto) ->
+        val c = libro.cuenta(id)
+        val extra = if (c?.esTarjeta == true) enCuotas else ""
+        Triple(monto, c?.let { colorDe(it) } ?: Gris, "${libro.etiqueta(id)} ${formatear(monto)}$extra")
+    } + listOfNotNull(
+        if (g.prestado > 0) {
+            Triple(g.prestado, Ambar, "Prestada (${deuda?.acreedor.orEmpty()}) ${formatear(g.prestado)}$enCuotas")
+        } else {
+            null
+        },
     )
     val forma = RoundedCornerShape(16.dp)
     val que = Borrable(Borrable.Tipo.Gasto, g.id)
@@ -234,9 +257,7 @@ fun FilaGasto(vm: CuentasViewModel, g: Gasto) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            for ((monto, color, nombre) in partes) {
-                if (monto > 0) Chip(color, "$nombre ${formatear(monto)}")
-            }
+            for ((_, color, texto) in partes) Chip(color, texto)
         }
         Row(
             Modifier.fillMaxWidth(),

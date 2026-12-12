@@ -137,7 +137,7 @@ private fun Aviso(vm: CuentasViewModel, modifier: Modifier) {
 
 /** Punto de alerta en «Deudas»: rojo si hay vencidas, ámbar si vencen pronto. */
 private fun alertaDeDeudas(vm: CuentasViewModel): Color? {
-    val urgencias = vm.libro.deudasPendientes().mapNotNull { d -> d.vence?.let { vencimiento(it, vm.hoy).second } }
+    val urgencias = vm.libro.deudasPendientes().mapNotNull { d -> d.proximoVence?.let { vencimiento(it, vm.hoy).second } }
     return when {
         Urgencia.Vencida in urgencias -> Rojo
         Urgencia.Pronto in urgencias -> Ambar

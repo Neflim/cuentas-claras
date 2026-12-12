@@ -30,6 +30,8 @@ class Almacen(private val carpeta: File) {
     fun restaurar(texto: String): Libro {
         val libro = try {
             libroDesdeJson(texto)
+        } catch (e: Aviso) {
+            throw e
         } catch (e: Exception) {
             throw Aviso("Ese archivo no es una copia de Cuentas Claras")
         }
