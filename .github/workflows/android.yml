@@ -79,22 +79,6 @@ jobs:
           disable-animations: true
           script: python3 android/pruebas/emulador.py apk/cuentas-claras.apk capturas
 
-      # TEMPORAL: para revisar las capturas desde el registro.
-      - name: Miniaturas
-        if: always()
-        run: |
-          pip install --quiet pillow
-          python3 - <<'PY'
-          import base64, io, pathlib
-          from PIL import Image
-          for archivo in sorted(pathlib.Path("capturas").glob("*.png")):
-              imagen = Image.open(archivo).convert("RGB")
-              imagen.thumbnail((360, 800))
-              datos = io.BytesIO()
-              imagen.save(datos, "JPEG", quality=65)
-              print("IMG", archivo.stem, base64.b64encode(datos.getvalue()).decode())
-          PY
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:
