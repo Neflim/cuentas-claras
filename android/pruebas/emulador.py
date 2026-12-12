@@ -43,10 +43,23 @@ def nodos():
     raise SystemExit("No pude leer la pantalla")
 
 
+def sin_cartel_de_espera(lista):
+    """El emulador a veces muestra «… isn't responding» de otra app: se toca «Wait»."""
+    for nodo in lista:
+        if nodo.get("resource-id") == "android:id/aerr_wait":
+            tocar_nodo(nodo)
+            print("  (cerré un aviso de «no responde» del sistema)")
+            return False
+    return True
+
+
 def buscar(patron, intentos=10):
     """Primer elemento cuyo id, texto o descripción coincide con la expresión."""
     for _ in range(intentos):
-        for nodo in nodos():
+        lista = nodos()
+        if not sin_cartel_de_espera(lista):
+            continue
+        for nodo in lista:
             for atributo in ("resource-id", "text", "content-desc"):
                 if re.fullmatch(patron, nodo.get(atributo, ""), re.IGNORECASE):
                     return nodo
