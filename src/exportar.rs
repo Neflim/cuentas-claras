@@ -4,63 +4,63 @@ use crate::modelo::Libro;
 use chrono::NaiveDateTime;
 
 pub fn csv(libro: &Libro) -> String {
-    // Fecha, movimiento, detalle, lugar, de ella, mío, prestado, total.
-    let mut filas: Vec<(NaiveDateTime, [String; 7])> = Vec::new();
     let monto = |c: i64| match c {
         0 => String::new(),
         c => crate::dinero::formatear(c).replace(['$', '.'], ""),
     };
-    let en = |persona, propia, c| {
-        if persona == propia {
-            monto(c)
-        } else {
-            String::new()
-        }
+    // Una columna por cuenta, con el monto solo en las que corresponde.
+    let columnas = |montos: &[(u64, i64)]| -> Vec<String> {
+        libro
+            .cuentas
+            .iter()
+            .map(|c| {
+                monto(
+                    montos
+                        .iter()
+                        .filter(|(id, _)| *id == c.id)
+                        .map(|(_, m)| m)
+                        .sum(),
+                )
+            })
+            .collect()
     };
-    use crate::modelo::Persona::{Ella, Yo};
+
+    // Fecha, y después: movimiento, detalle, lugar, una por cuenta, prestado, total.
+    let mut filas: Vec<(NaiveDateTime, Vec<String>)> = Vec::new();
+    let mut fila = |fecha, inicio: [String; 3], cuentas: Vec<String>, fin: [String; 2]| {
+        filas.push((fecha, inicio.into_iter().chain(cuentas).chain(fin).collect()));
+    };
 
     for g in &libro.gastos {
-        filas.push((
+        let deuda = libro.deudas.iter().find(|d| d.gasto_id == Some(g.id));
+        let detalle = match deuda {
+            Some(d) if d.en_cuotas() => format!("{} ({} cuotas)", g.detalle, d.cuotas),
+            _ => g.detalle.clone(),
+        };
+        let partes: Vec<(u64, i64)> = g.salio.iter().map(|p| (p.cuenta, p.monto)).collect();
+        fila(
             g.fecha,
-            [
-                "Gasto".into(),
-                g.detalle.clone(),
-                g.lugar.clone(),
-                monto(g.de_ella),
-                monto(g.mio),
-                monto(g.prestado),
-                monto(g.total()),
-            ],
-        ));
+            ["Gasto".into(), detalle, g.lugar.clone()],
+            columnas(&partes),
+            [monto(g.prestado), monto(g.total())],
+        );
     }
     for i in &libro.ingresos {
-        filas.push((
+        fila(
             i.fecha,
-            [
-                i.tipo.etiqueta().into(),
-                i.nota.clone(),
-                String::new(),
-                en(i.persona, Ella, i.monto),
-                en(i.persona, Yo, i.monto),
-                String::new(),
-                monto(i.monto),
-            ],
-        ));
+            [i.tipo.etiqueta().into(), i.nota.clone(), String::new()],
+            columnas(&[(i.cuenta, i.monto)]),
+            [String::new(), monto(i.monto)],
+        );
     }
     for d in &libro.deudas {
         for p in &d.pagos {
-            filas.push((
+            fila(
                 p.fecha,
-                [
-                    "Pago de deuda".into(),
-                    d.motivo.clone(),
-                    d.acreedor.clone(),
-                    en(p.de, Ella, p.monto),
-                    en(p.de, Yo, p.monto),
-                    String::new(),
-                    monto(p.monto),
-                ],
-            ));
+                ["Pago de deuda".into(), d.motivo.clone(), d.acreedor.clone()],
+                columnas(&[(p.de, p.monto)]),
+                [String::new(), monto(p.monto)],
+            );
         }
     }
     for a in &libro.ajustes {
@@ -69,18 +69,25 @@ pub fn csv(libro: &Libro) -> String {
         } else {
             "Sobrante"
         };
-        filas.push((
+        fila(
             a.fecha,
+            [nombre.into(), String::new(), String::new()],
+            columnas(&[(a.cuenta, a.monto)]),
+            [String::new(), monto(a.monto)],
+        );
+    }
+    for p in &libro.pases {
+        // Resta en la cuenta de donde salió y suma en la otra.
+        fila(
+            p.fecha,
             [
-                nombre.into(),
+                "Pase".into(),
+                format!("{} a {}", libro.etiqueta(p.de), libro.etiqueta(p.a)),
                 String::new(),
-                String::new(),
-                en(a.persona, Ella, a.monto),
-                en(a.persona, Yo, a.monto),
-                String::new(),
-                monto(a.monto),
             ],
-        ));
+            columnas(&[(p.de, -p.monto), (p.a, p.monto)]),
+            [String::new(), String::new()],
+        );
     }
     filas.sort_by_key(|f| f.0);
 
@@ -92,9 +99,14 @@ pub fn csv(libro: &Libro) -> String {
         format!("\"{prefijo}{}\"", texto.replace('"', "\"\""))
     };
 
+    let cuentas: Vec<String> = libro
+        .cuentas
+        .iter()
+        .map(|c| celda(&format!("{} ({})", c.nombre, libro.nombre(c.dueno))))
+        .collect();
     let mut salida = format!(
-        "\u{feff}Fecha;Hora;Movimiento;Detalle;Dónde / a quién;{};{};Prestado;Total\r\n",
-        libro.nombre_ella, libro.nombre_yo
+        "\u{feff}Fecha;Hora;Movimiento;Detalle;Dónde / a quién;{};Prestado;Total\r\n",
+        cuentas.join(";")
     );
     for (fecha, columnas) in filas {
         let resto: Vec<String> = columnas.iter().map(|c| celda(c)).collect();
@@ -127,15 +139,16 @@ mod tests {
                     fecha,
                     detalle: "=2 \"Monster\"".into(),
                     lugar: "Kiosco".into(),
-                    de_ella: 1_000_000,
-                    mio: 0,
+                    salio: vec![(1, 1_000_000)],
                     prestado: 600_050,
                     acreedor: "Juan".into(),
                     vence: None,
+                    cuotas: 1,
                 },
             )
             .unwrap();
         let texto = csv(&libro);
+        assert!(texto.contains("\"Efectivo (Ella)\";\"Efectivo (Yo)\";Prestado;Total"));
         assert!(texto.contains(
             "12/12/2026;13:14;\"Gasto\";\"'=2 \"\"Monster\"\"\";\"Kiosco\";\"10000\";\"\";\"6000,50\";\"16000,50\""
         ));

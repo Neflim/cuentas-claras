@@ -160,6 +160,37 @@ pub fn campo(estado: &Entity<InputState>) -> Div {
         .child(Input::new(estado).appearance(false))
 }
 
+/// Campo de plata, con «$» adelante para que quede claro qué se escribe.
+pub fn campo_plata(estado: &Entity<InputState>) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .px_3()
+        .py_1p5()
+        .rounded_lg()
+        .bg(rgb(0x090909))
+        .border_1()
+        .border_color(rgb(0x2c2c2c))
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .font_family(MONO)
+        .child(div().text_sm().text_color(rgb(GRIS)).child("$"))
+        .child(div().flex_1().min_w_0().child(Input::new(estado).appearance(false)))
+}
+
+/// Campo de plata con su nombre arriba.
+pub fn campo_plata_con_nombre(nombre: impl Into<SharedString>, estado: &Entity<InputState>) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(self::nota(nombre))
+        .child(campo_plata(estado).flex_none().w_full())
+}
+
 /// Campo con su nombre arriba.
 pub fn campo_con_nombre(nombre: impl Into<SharedString>, estado: &Entity<InputState>) -> Div {
     div()
@@ -278,6 +309,32 @@ pub fn opcion(
         } else {
             rgb(0xb8b8b8)
         })
+        .child(texto.into())
+}
+
+/// Pastilla para elegir entre opciones que pueden ser muchas (las cuentas).
+pub fn pastilla(
+    id: impl Into<ElementId>,
+    texto: impl Into<SharedString>,
+    color: Option<u32>,
+    elegida: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id.into())
+        .flex()
+        .items_center()
+        .gap_1p5()
+        .px_3()
+        .py_1()
+        .rounded_full()
+        .cursor_pointer()
+        .border_1()
+        .border_color(rgb(if elegida { 0xf2f2f2 } else { BORDE }))
+        .bg(if elegida { rgb(0xf2f2f2) } else { rgb(0x191919) })
+        .hover(move |s| s.bg(if elegida { rgb(0xffffff) } else { rgb(0x242424) }))
+        .text_xs()
+        .text_color(if elegida { rgb(0x0a0a0a) } else { rgb(0xcfcfcf) })
+        .children(color.map(punto))
         .child(texto.into())
 }
 

@@ -6,12 +6,25 @@ use crate::dinero::{self, formatear};
 use crate::modelo::{DatosGasto, Gasto};
 use chrono::NaiveDate;
 
+/// De dónde salió una parte de la plata.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fuente {
+    Cuenta(u64),
+    Prestada,
+}
+
+/// Una parte de lo que se pagó: de dónde y cuánto.
+pub(super) struct ParteForm {
+    pub(super) fuente: Fuente,
+    monto: Entity<InputState>,
+}
+
 pub(super) struct Formulario {
     detalle: Entity<InputState>,
     lugar: Entity<InputState>,
-    de_ella: Entity<InputState>,
-    mio: Entity<InputState>,
-    prestado: Entity<InputState>,
+    /// Casi siempre una sola; con «+ Otra» se suman más.
+    pub(super) partes: Vec<ParteForm>,
+    cuotas: Entity<InputState>,
     acreedor: Entity<InputState>,
     vence: Entity<InputState>,
     fecha: Entity<InputState>,
@@ -23,6 +36,7 @@ pub(super) struct Formulario {
 impl Formulario {
     pub(super) fn new(
         subs: &mut Vec<Subscription>,
+        fuente: Fuente,
         window: &mut Window,
         cx: &mut Context<CuentasApp>,
     ) -> Self {
@@ -30,9 +44,11 @@ impl Formulario {
         Self {
             detalle: nueva("¿Qué compraste?"),
             lugar: nueva("¿Dónde?"),
-            de_ella: nueva("0"),
-            mio: nueva("0"),
-            prestado: nueva("0"),
+            partes: vec![ParteForm {
+                fuente,
+                monto: nueva("0"),
+            }],
+            cuotas: nueva("1"),
             acreedor: nueva("Nombre"),
             vence: nueva("día/mes (opcional)"),
             fecha: nueva("hoy"),
@@ -44,26 +60,39 @@ impl Formulario {
     pub(super) fn enfocar(&self, window: &mut Window, cx: &mut Context<CuentasApp>) {
         self.detalle.update(cx, |c, cx| c.focus(window, cx));
     }
-
-    fn campos(&self) -> [&Entity<InputState>; 9] {
-        [
-            &self.detalle,
-            &self.lugar,
-            &self.de_ella,
-            &self.mio,
-            &self.prestado,
-            &self.acreedor,
-            &self.vence,
-            &self.fecha,
-            &self.hora,
-        ]
-    }
 }
 
 impl CuentasApp {
+    fn nueva_parte(&mut self, fuente: Fuente, monto: String, window: &mut Window, cx: &mut Context<Self>) {
+        let campo = entrada(&mut self._subs, "0", Self::anotar, window, cx);
+        poner(&campo, monto, window, cx);
+        self.gasto.partes.push(ParteForm {
+            fuente,
+            monto: campo,
+        });
+    }
+
+    fn agregar_parte(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // La segunda parte arranca en otra cuenta, que es lo más probable.
+        let usadas: Vec<Fuente> = self.gasto.partes.iter().map(|p| p.fuente).collect();
+        let fuente = self
+            .libro
+            .cuentas_con_saldo()
+            .map(|c| Fuente::Cuenta(c.id))
+            .find(|f| !usadas.contains(f))
+            .unwrap_or(Fuente::Prestada);
+        self.nueva_parte(fuente, String::new(), window, cx);
+        cx.notify();
+    }
+
     fn limpiar_gasto(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.gasto.editando = None;
-        for campo in self.gasto.campos() {
+        let f = &mut self.gasto;
+        f.editando = None;
+        f.partes.truncate(1);
+        for campo in [
+            &f.detalle, &f.lugar, &f.partes[0].monto, &f.cuotas, &f.acreedor, &f.vence, &f.fecha,
+            &f.hora,
+        ] {
             poner(campo, String::new(), window, cx);
         }
         self.gasto.enfocar(window, cx);
@@ -81,22 +110,47 @@ impl CuentasApp {
         let dia =
             fechas::parsear_fecha(&texto(&f.fecha, cx), fechas::hoy())?.unwrap_or(base.date());
         let hora = fechas::parsear_hora(&texto(&f.hora, cx))?.unwrap_or(base.time());
-        let prestado = dinero::parsear(&texto(&f.prestado, cx))?;
-        // Sin plata prestada el campo está oculto: no tiene que frenar el guardado.
-        let vence = if prestado > 0 {
-            fechas::parsear_vencimiento(&texto(&f.vence, cx), fechas::hoy())?
+
+        let mut salio = Vec::new();
+        let mut prestado = 0;
+        for parte in &f.partes {
+            let monto = dinero::parsear(&texto(&parte.monto, cx))?;
+            match parte.fuente {
+                Fuente::Cuenta(id) => salio.push((id, monto)),
+                Fuente::Prestada => prestado += monto,
+            }
+        }
+        let con_tarjeta = salio
+            .iter()
+            .any(|(id, _)| self.libro.cuenta(*id).is_some_and(|c| c.es_tarjeta()));
+        // Sin tarjeta ni plata prestada esos campos están ocultos: no tienen que frenar el guardado.
+        let financia = con_tarjeta || prestado > 0;
+        let (cuotas, vence) = if financia {
+            let escrito = texto(&f.cuotas, cx);
+            let cuotas = if escrito.is_empty() {
+                1
+            } else {
+                escrito
+                    .parse()
+                    .map_err(|_| "Escribí cuántas cuotas son, en números".to_string())?
+            };
+            (cuotas, fechas::parsear_vencimiento(&texto(&f.vence, cx), fechas::hoy())?)
         } else {
-            None
+            (1, None)
         };
         Ok(DatosGasto {
             fecha: dia.and_time(hora),
             detalle: texto(&f.detalle, cx),
             lugar: texto(&f.lugar, cx),
-            de_ella: dinero::parsear(&texto(&f.de_ella, cx))?,
-            mio: dinero::parsear(&texto(&f.mio, cx))?,
+            salio,
             prestado,
-            acreedor: texto(&f.acreedor, cx),
+            acreedor: if con_tarjeta {
+                String::new()
+            } else {
+                texto(&f.acreedor, cx)
+            },
             vence,
+            cuotas,
         })
     }
 
@@ -106,21 +160,31 @@ impl CuentasApp {
             Err(e) => return self.mostrar_error(e, cx),
         };
         let editando = self.gasto.editando;
+        let cuentas: Vec<u64> = datos.salio.iter().map(|p| p.0).collect();
         let salio_bien = self.modificar(cx, |libro| {
-            let total = datos.de_ella + datos.mio + datos.prestado;
-            libro.guardar_gasto(editando, datos)?;
+            let total = datos.salio.iter().map(|p| p.1).sum::<i64>() + datos.prestado;
+            let id = libro.guardar_gasto(editando, datos)?;
             let mut mensaje = if editando.is_some() {
                 format!("Cambios guardados ({})", formatear(total))
             } else {
                 format!("Anotado: {}", formatear(total))
             };
-            // Solo se avisa si hay ingresos cargados: sin ellos el saldo no dice nada.
-            for persona in [Persona::Ella, Persona::Yo] {
-                let saldo = libro.saldo(persona);
-                if saldo < 0 && libro.tiene_plata_cargada(persona) {
+            if let Some(d) = libro.deudas.iter().find(|d| d.gasto_id == Some(id))
+                && d.en_cuotas()
+            {
+                mensaje.push_str(&format!(
+                    ", en {} cuotas de {}",
+                    d.cuotas,
+                    formatear(d.valor_cuota())
+                ));
+            }
+            // Solo se avisa si hay plata cargada: sin eso el saldo no dice nada.
+            for c in cuentas {
+                let saldo = libro.saldo(c);
+                if saldo < 0 && libro.tiene_plata_cargada(c) {
                     mensaje.push_str(&format!(
                         ". Ojo, saldo en rojo ({}: {})",
-                        libro.nombre(persona),
+                        libro.etiqueta(c),
                         formatear(saldo)
                     ));
                 }
@@ -136,24 +200,57 @@ impl CuentasApp {
         let Some(g) = self.libro.gastos.iter().find(|g| g.id == id).cloned() else {
             return;
         };
-        let deuda = self.libro.deudas.iter().find(|d| d.gasto_id == Some(id));
-        let acreedor = deuda.map(|d| d.acreedor.clone()).unwrap_or_default();
+        let deuda = self
+            .libro
+            .deudas
+            .iter()
+            .find(|d| d.gasto_id == Some(id))
+            .cloned();
+
+        // Las partes del formulario, igual que en el gasto.
+        let mut partes: Vec<(Fuente, String)> = g
+            .salio
+            .iter()
+            .map(|p| (Fuente::Cuenta(p.cuenta), dinero::para_editar(p.monto)))
+            .collect();
+        if g.prestado > 0 {
+            partes.push((Fuente::Prestada, dinero::para_editar(g.prestado)));
+        }
+        self.gasto.partes.clear();
+        for (fuente, monto) in partes {
+            self.nueva_parte(fuente, monto, window, cx);
+        }
+        if self.gasto.partes.is_empty() {
+            let fuente = Fuente::Cuenta(self.con_saldo_o(None));
+            self.nueva_parte(fuente, String::new(), window, cx);
+        }
+
+        let f = &self.gasto;
+        let acreedor = deuda
+            .as_ref()
+            .filter(|d| d.tarjeta.is_none())
+            .map(|d| d.acreedor.clone())
+            .unwrap_or_default();
+        let cuotas = deuda
+            .as_ref()
+            .filter(|d| d.en_cuotas())
+            .map(|d| d.cuotas.to_string())
+            .unwrap_or_default();
         let vence = deuda
+            .as_ref()
             .and_then(|d| d.vence)
             .map(fechas::completa)
             .unwrap_or_default();
         let valores = [
-            g.detalle,
-            g.lugar,
-            dinero::para_editar(g.de_ella),
-            dinero::para_editar(g.mio),
-            dinero::para_editar(g.prestado),
-            acreedor,
-            vence,
-            fechas::completa(g.fecha.date()),
-            g.fecha.format("%H:%M").to_string(),
+            (&f.detalle, g.detalle),
+            (&f.lugar, g.lugar),
+            (&f.acreedor, acreedor),
+            (&f.cuotas, cuotas),
+            (&f.vence, vence),
+            (&f.fecha, fechas::completa(g.fecha.date())),
+            (&f.hora, g.fecha.format("%H:%M").to_string()),
         ];
-        for (campo, valor) in self.gasto.campos().into_iter().zip(valores) {
+        for (campo, valor) in valores {
             poner(campo, valor, window, cx);
         }
         self.gasto.editando = Some(id);
@@ -172,18 +269,33 @@ impl CuentasApp {
         if !g.lugar.is_empty() {
             cuando.push_str(&format!(" · {}", g.lugar));
         }
-        let acreedor = self
-            .libro
-            .deudas
-            .iter()
-            .find(|d| d.gasto_id == Some(id))
-            .map(|d| format!(" ({})", d.acreedor))
+        let deuda = self.libro.deudas.iter().find(|d| d.gasto_id == Some(id));
+        let en_cuotas = deuda
+            .filter(|d| d.en_cuotas())
+            .map(|d| format!(" · {} cuotas", d.cuotas))
             .unwrap_or_default();
-        let partes = [
-            (g.de_ella, ROSA, self.libro.nombre_ella.clone()),
-            (g.mio, CELESTE, self.libro.nombre_yo.clone()),
-            (g.prestado, AMBAR, format!("Prestada{acreedor}")),
-        ];
+        let mut partes: Vec<(u32, String)> = g
+            .salio
+            .iter()
+            .map(|p| {
+                let extra = if self.libro.cuenta(p.cuenta).is_some_and(|c| c.es_tarjeta()) {
+                    en_cuotas.as_str()
+                } else {
+                    ""
+                };
+                (
+                    self.color_cuenta(p.cuenta),
+                    format!("{} {}{extra}", self.libro.etiqueta(p.cuenta), formatear(p.monto)),
+                )
+            })
+            .collect();
+        if g.prestado > 0 {
+            let acreedor = deuda.map(|d| d.acreedor.clone()).unwrap_or_default();
+            partes.push((
+                AMBAR,
+                format!("Prestada ({acreedor}) {}{en_cuotas}", formatear(g.prestado)),
+            ));
+        }
 
         div()
             .flex()
@@ -205,14 +317,11 @@ impl CuentasApp {
                     .child(div().text_sm().child(g.detalle.clone()))
                     .child(nota(cuando))
                     .child(
-                        div().flex().flex_wrap().gap_1p5().children(
-                            partes
-                                .into_iter()
-                                .filter(|p| p.0 > 0)
-                                .map(|(monto, color, nombre)| {
-                                    chip(color, format!("{nombre} {}", formatear(monto)))
-                                }),
-                        ),
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_1p5()
+                            .children(partes.into_iter().map(|(color, t)| chip(color, t))),
                     ),
             )
             .child(
@@ -233,8 +342,8 @@ impl CuentasApp {
         let libro = &self.libro;
         let mut barra = div().flex().flex_wrap().justify_center().gap_2().children(
             [Persona::Ella, Persona::Yo].map(|p| {
-                let cargada = libro.tiene_plata_cargada(p);
-                let saldo = libro.saldo(p);
+                let cargada = libro.persona_cargada(p);
+                let saldo = libro.saldo_de(p);
                 let cuanto = if cargada {
                     formatear(saldo)
                 } else {
@@ -246,64 +355,121 @@ impl CuentasApp {
         );
         let deuda = libro.deuda_total();
         if deuda > 0 {
-            barra = barra.child(chip(AMBAR, format!("Debés {}", formatear(deuda))));
+            barra = barra.child(chip(AMBAR, format!("Deben {}", formatear(deuda))));
         }
         barra
+    }
+
+    /// Las pastillas para elegir de dónde salió una parte: cuentas, tarjetas y «Prestada».
+    fn selector_fuente(&self, indice: usize, elegida: Fuente, cx: &mut Context<Self>) -> Div {
+        let mut opciones: Vec<(Fuente, String, u32)> = self
+            .libro
+            .cuentas
+            .iter()
+            .map(|c| (Fuente::Cuenta(c.id), self.libro.etiqueta(c.id), Self::color(c.dueno)))
+            .collect();
+        opciones.push((Fuente::Prestada, "Prestada".into(), AMBAR));
+        div().flex().flex_wrap().gap_1p5().children(opciones.into_iter().map(
+            |(fuente, nombre, color)| {
+                pastilla(
+                    SharedString::from(format!("fuente-{indice}-{fuente:?}")),
+                    nombre,
+                    Some(color),
+                    fuente == elegida,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(p) = this.gasto.partes.get_mut(indice) {
+                        p.fuente = fuente;
+                    }
+                    cx.notify();
+                }))
+            },
+        ))
     }
 
     pub(super) fn vista_anotar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.gasto;
         let hoy: NaiveDate = fechas::hoy();
 
-        let montos = [&f.de_ella, &f.mio, &f.prestado];
-        let total: i64 = montos
+        let total: i64 = f
+            .partes
             .iter()
-            .filter_map(|c| dinero::parsear(&texto(c, cx)).ok())
+            .filter_map(|p| dinero::parsear(&texto(&p.monto, cx)).ok())
             .sum();
-        let con_prestamo = !texto(&f.prestado, cx).is_empty();
+        let con_tarjeta = f.partes.iter().find_map(|p| match p.fuente {
+            Fuente::Cuenta(id) => self.libro.cuenta(id).filter(|c| c.es_tarjeta()),
+            Fuente::Prestada => None,
+        });
+        let prestada = f.partes.iter().any(|p| p.fuente == Fuente::Prestada);
 
-        let columna_monto = |nombre: String, color: u32, estado: &Entity<InputState>| {
+        let partes: Vec<Div> = f
+            .partes
+            .iter()
+            .enumerate()
+            .map(|(i, parte)| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .when(i > 0, |d| {
+                        d.pt_2().border_t_1().border_color(rgb(BORDE)).child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .child(nota("Y otra parte de"))
+                                .child(
+                                    boton_icono(SharedString::from(format!("quitar-{i}")), TACHO)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if this.gasto.partes.len() > 1 {
+                                                this.gasto.partes.remove(i);
+                                            }
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                    })
+                    .child(self.selector_fuente(i, parte.fuente, cx))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(campo_plata(&parte.monto).max_w(px(220.0)))
+                            .child(vista_previa(&parte.monto, cx)),
+                    )
+            })
+            .collect();
+
+        let financiacion = (con_tarjeta.is_some() || prestada).then(|| {
             div()
-                .flex_1()
-                .min_w_0()
                 .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1p5()
-                        .child(punto(color))
-                        .child(nota(nombre)),
-                )
-                .child(campo(estado).flex_none().w_full().font_family(MONO))
-                .child(vista_previa(estado, cx))
-        };
+                .gap_2()
+                .when(con_tarjeta.is_none(), |d| {
+                    d.child(campo_con_nombre("¿Quién te prestó?", &f.acreedor))
+                })
+                .child(campo_con_nombre("Cuotas", &f.cuotas).max_w(px(90.0)))
+                .child(campo_con_nombre(
+                    if con_tarjeta.is_some() {
+                        "¿Cuándo vence la primera cuota?"
+                    } else {
+                        "¿Cuándo hay que devolver?"
+                    },
+                    &f.vence,
+                ))
+        });
 
         let formulario = tarjeta()
             .child(titulo("¿De dónde salió la plata?"))
+            .children(partes)
             .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(columna_monto(
-                        self.libro.nombre_ella.clone(),
-                        ROSA,
-                        &f.de_ella,
-                    ))
-                    .child(columna_monto(self.libro.nombre_yo.clone(), CELESTE, &f.mio))
-                    .child(columna_monto("Prestada".into(), AMBAR, &f.prestado)),
+                div().flex().child(
+                    boton("otra-parte", "+ Pagué una parte con otra cuenta").on_click(
+                        cx.listener(|this, _, window, cx| this.agregar_parte(window, cx)),
+                    ),
+                ),
             )
-            .when(con_prestamo, |t| {
-                t.child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(campo_con_nombre("¿Quién te prestó?", &f.acreedor))
-                        .child(campo_con_nombre("¿Cuándo hay que devolver?", &f.vence)),
-                )
-            })
+            .children(financiacion)
             .child(
                 div()
                     .flex()
@@ -362,12 +528,17 @@ impl CuentasApp {
         let gastado_hoy: i64 = de_hoy.iter().map(|g| g.total()).sum();
         let filas: Vec<Div> = de_hoy.iter().map(|g| self.fila_gasto(g, cx)).collect();
 
+        let sin_cargar =
+            !self.libro.persona_cargada(Persona::Ella) && !self.libro.persona_cargada(Persona::Yo);
         let columna = div()
             .child(self.barra_de_saldos())
-            .when(!self.libro.tiene_plata_cargada(Persona::Ella), |d| {
+            .when(sin_cargar, |d| {
                 d.child(
-                    nota("Para ver cuánto les queda, cargá en «Plata» cuánto tienen hoy.")
-                        .text_center(),
+                    nota(
+                        "Para ver cuánto les queda, cargá en «Plata» cuánto tienen hoy y agreguen \
+                         sus cuentas (Mercado Pago, banco, tarjeta…).",
+                    )
+                    .text_center(),
                 )
             })
             .child(campo_grande(CARRITO, &f.detalle))

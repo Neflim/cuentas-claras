@@ -10,6 +10,7 @@ mod resumen;
 use crate::almacen::Almacen;
 use crate::fechas::{self, Urgencia};
 use crate::modelo::{Libro, Persona, TipoIngreso};
+use anotar::Fuente;
 use gpui::prelude::*;
 use gpui::*;
 use gpui_component::input::{InputEvent, InputState};
@@ -34,6 +35,8 @@ enum Borrable {
     Ajuste(u64),
     Pago(u64),
     Deuda(u64),
+    Pase(u64),
+    Cuenta(u64),
 }
 
 type Accion = fn(&mut CuentasApp, &mut Window, &mut Context<CuentasApp>);
@@ -68,7 +71,8 @@ impl CuentasApp {
         };
 
         let mut subs = Vec::new();
-        let gasto = anotar::Formulario::new(&mut subs, window, cx);
+        let fuente = Fuente::Cuenta(libro.cuentas_con_saldo().next().map_or(0, |c| c.id));
+        let gasto = anotar::Formulario::new(&mut subs, fuente, window, cx);
         let plata = plata::Formulario::new(&mut subs, window, cx);
         let deudas = deudas::Formulario::new(&mut subs, window, cx);
         let nombre_ella = entrada(&mut subs, "Nombre", Self::guardar_nombres, window, cx);
@@ -157,9 +161,63 @@ impl CuentasApp {
                 Borrable::Ajuste(id) => l.borrar_ajuste(id),
                 Borrable::Pago(id) => l.borrar_pago(id),
                 Borrable::Deuda(id) => l.borrar_deuda(id)?,
+                Borrable::Pase(id) => l.borrar_pase(id),
+                Borrable::Cuenta(id) => l.borrar_cuenta(id)?,
             }
             Ok("Borrado".into())
         });
+        if let Borrable::Cuenta(id) = que
+            && self.libro.cuenta(id).is_none()
+        {
+            self.plata.cerrar_cuenta();
+            let otra = self.con_saldo_o(None);
+            for parte in &mut self.gasto.partes {
+                if parte.fuente == Fuente::Cuenta(id) {
+                    parte.fuente = Fuente::Cuenta(otra);
+                }
+            }
+        }
+    }
+
+    /// Una cuenta con saldo: la elegida si sigue existiendo, si no la primera.
+    fn con_saldo_o(&self, elegida: Option<u64>) -> u64 {
+        elegida
+            .filter(|id| self.libro.cuentas_con_saldo().any(|c| c.id == *id))
+            .or_else(|| self.libro.cuentas_con_saldo().next().map(|c| c.id))
+            .unwrap_or(0)
+    }
+
+    /// El color de una cuenta es el de su dueño.
+    fn color_cuenta(&self, id: u64) -> u32 {
+        self.libro.cuenta(id).map_or(GRIS, |c| Self::color(c.dueno))
+    }
+
+    /// Pastillas para elegir una cuenta. Bajan de renglón si no entran.
+    fn selector_cuenta(
+        &self,
+        id: &'static str,
+        elegida: u64,
+        al_elegir: fn(&mut Self, u64),
+        cx: &mut Context<Self>,
+    ) -> Div {
+        div().flex().flex_wrap().gap_1p5().children(
+            self.libro
+                .cuentas_con_saldo()
+                .map(|c| {
+                    let cuenta = c.id;
+                    pastilla(
+                        SharedString::from(format!("{id}-{cuenta}")),
+                        self.libro.etiqueta(cuenta),
+                        Some(Self::color(c.dueno)),
+                        cuenta == elegida,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        al_elegir(this, cuenta);
+                        cx.notify();
+                    }))
+                })
+                .collect::<Vec<_>>(),
+        )
     }
 
     fn boton_borrar(&self, que: Borrable, cx: &mut Context<Self>) -> AnyElement {
@@ -236,7 +294,7 @@ impl CuentasApp {
             .libro
             .deudas_pendientes()
             .iter()
-            .filter_map(|d| d.vence.map(|v| fechas::vencimiento(v, hoy).1))
+            .filter_map(|d| d.proximo_vence().map(|v| fechas::vencimiento(v, hoy).1))
             .collect();
         if urgencias.contains(&Urgencia::Vencida) {
             Some(ROJO)

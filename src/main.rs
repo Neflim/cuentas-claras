@@ -4,6 +4,7 @@ mod almacen;
 mod dinero;
 mod exportar;
 mod fechas;
+mod formato;
 mod modelo;
 mod ui;
 

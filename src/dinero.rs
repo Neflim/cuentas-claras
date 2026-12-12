@@ -4,7 +4,7 @@
 const MAXIMO: i64 = 100_000_000_000_000;
 
 /// Entiende lo que uno escribe a mano: `10000`, `10.000`, `10mil`, `10 mil`,
-/// `10k`, `$ 6.500,50`, `1,5 mil`. Vacío vale cero.
+/// `10k`, `$ 6.500,50`, `10.50`, `1,5 mil`. Vacío vale cero.
 pub fn parsear(texto: &str) -> Result<i64, String> {
     let mut t = texto.trim().to_lowercase().replace([' ', '$'], "");
     if t.is_empty() {
@@ -22,11 +22,13 @@ pub fn parsear(texto: &str) -> Result<i64, String> {
 
     let error = || format!("No entiendo el monto «{}»", texto.trim());
 
-    // Con «mil» se acepta el punto como decimal: 1.5mil = 1500.
-    if multiplicador > 1
-        && !t.contains(',')
+    // Muchos teclados numéricos tienen punto y no coma: un solo punto con una o
+    // dos cifras detrás son centavos (10.50). Con tres cifras son miles (10.500).
+    // Con «mil» también vale: 1.5mil = 1500.
+    if !t.contains(',')
+        && t.matches('.').count() == 1
         && let Some((_, decimales)) = t.split_once('.')
-        && decimales.len() < 3
+        && (decimales.len() <= 2 && (multiplicador > 1 || !decimales.is_empty()))
     {
         t = t.replacen('.', ",", 1);
     }
@@ -116,12 +118,16 @@ mod tests {
         }
         assert_eq!(parsear("6.500,50"), Ok(650_050));
         assert_eq!(parsear("0,5"), Ok(50));
+        // Con punto, como en los teclados que no tienen coma.
+        assert_eq!(parsear("10.50"), Ok(1_050));
+        assert_eq!(parsear("10.5"), Ok(1_050));
     }
 
     #[test]
     fn rechaza_lo_ambiguo() {
         for texto in [
-            "10.50",
+            "10.",
+            "1.5.0",
             "1.00.000",
             "abc",
             "-500",

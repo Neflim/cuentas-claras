@@ -45,9 +45,9 @@ impl Almacen {
         };
         let ruta = almacen.ruta();
         let libro = match fs::read_to_string(&ruta) {
-            Ok(texto) => serde_json::from_str(&texto).with_context(|| {
-                format!(
-                    "El archivo {} está dañado. No se modificó: hay copias en la carpeta «respaldos»",
+            Ok(texto) => crate::formato::leer(&texto).map_err(|e| {
+                anyhow::anyhow!(
+                    "No pude abrir {} ({e}). No se modificó: hay copias en la carpeta «respaldos»",
                     ruta.display()
                 )
             })?,
@@ -93,7 +93,7 @@ impl Almacen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modelo::{Persona, TipoIngreso};
+    use crate::modelo::TipoIngreso;
 
     #[test]
     fn guarda_vuelve_a_leer_y_no_pisa_un_archivo_roto() {
@@ -102,13 +102,7 @@ mod tests {
 
         let (almacen, mut libro) = Almacen::abrir(carpeta.clone()).unwrap();
         libro
-            .agregar_ingreso(
-                crate::fechas::ahora(),
-                Persona::Ella,
-                TipoIngreso::Sueldo,
-                500,
-                "x",
-            )
+            .agregar_ingreso(crate::fechas::ahora(), 1, TipoIngreso::Sueldo, 500, "x")
             .unwrap();
         almacen.guardar(&libro).unwrap();
         assert!(
@@ -118,7 +112,7 @@ mod tests {
         drop(almacen);
 
         let (almacen, libro) = Almacen::abrir(carpeta.clone()).unwrap();
-        assert_eq!(libro.saldo(Persona::Ella), 500);
+        assert_eq!(libro.saldo(1), 500);
         drop(almacen);
 
         fs::write(carpeta.join("datos.json"), "{roto").unwrap();
