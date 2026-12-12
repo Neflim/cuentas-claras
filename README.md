@@ -3,7 +3,14 @@
 App de Android para anotar tus gastos, tu sueldo y tus deudas. Se anota a mano, funciona sin
 internet, no pide cuenta y los datos quedan en tu teléfono. Android 8 o más nuevo.
 
-Está en prueba: si la usás, contanos qué te gustó y qué le falta.
+Está en prueba: si la usás, contale a quien te la pasó qué te gustó y qué le falta.
+
+<p align="center">
+  <img src="docs/anotar.jpg" alt="Anotar un gasto" width="200" />
+  <img src="docs/resumen.jpg" alt="Resumen de la semana" width="200" />
+  <img src="docs/plata.jpg" alt="Cuánta plata hay" width="200" />
+  <img src="docs/widgets.jpg" alt="Widgets en la pantalla de inicio" width="200" />
+</p>
 
 ## Qué hace
 
