@@ -48,10 +48,16 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/cuentas-claras-individual.apk
 
+      - name: Con qué clave quedó firmado
+        run: |
+          HERRAMIENTAS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$HERRAMIENTAS/apksigner" verify --print-certs dist/cuentas-claras-individual.apk | grep -E 'certificate (DN|SHA-256)'
+
       - uses: actions/upload-artifact@v4
         with:
           name: apk
           path: android/dist/cuentas-claras-individual.apk
+          overwrite: true
 
   emulador:
     name: Probar en un emulador
@@ -84,6 +90,7 @@ jobs:
         with:
           name: capturas
           path: capturas
+          overwrite: true
 
   release:
     name: Publicar

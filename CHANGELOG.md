@@ -15,3 +15,5 @@ Primera versión para probar.
 - Resumen por semana y por mes.
 - Dos widgets para la pantalla de inicio.
 - Copia de seguridad y exportación a Excel.
+- La app va firmada siempre con la misma clave, así las actualizaciones se instalan encima. Si
+  tenías instalada la primera que salió, guardá una copia, desinstalala una vez y restaurala.
