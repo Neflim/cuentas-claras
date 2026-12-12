@@ -20,12 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.Borrable
 import io.github.neflim.cuentasclaras.CuentasViewModel
+import io.github.neflim.cuentasclaras.conSaldoO
 import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Libro
+import io.github.neflim.cuentasclaras.nucleo.TipoCuenta
 import io.github.neflim.cuentasclaras.nucleo.TipoIngreso
 import io.github.neflim.cuentasclaras.nucleo.corta
 import io.github.neflim.cuentasclaras.nucleo.formatear
@@ -45,30 +48,32 @@ private data class Movimiento(
 /** Ingresos, pases y diferencias de caja, del más nuevo al más viejo. */
 private fun movimientos(libro: Libro): List<Movimiento> {
     fun entraOFalta(monto: Long) = if (monto < 0) Rojo else Verde
+    fun nombre(id: Long) = libro.cuenta(id)?.nombre ?: "?"
+    fun color(id: Long) = libro.cuenta(id)?.let { colorDe(it) } ?: Gris
     val ingresos = libro.ingresos.map {
-        val nombre = if (it.nota.isEmpty()) it.tipo.etiqueta else "${it.tipo.etiqueta} · ${it.nota}"
+        val que = if (it.nota.isEmpty()) it.tipo.etiqueta else "${it.tipo.etiqueta} · ${it.nota}"
         Movimiento(
-            it.fecha, Borrable(Borrable.Tipo.Ingreso, it.id), colorDe(it.cuenta),
-            nombre, it.cuenta.etiqueta, it.monto, entraOFalta(it.monto),
+            it.fecha, Borrable(Borrable.Tipo.Ingreso, it.id), color(it.cuenta),
+            que, nombre(it.cuenta), it.monto, entraOFalta(it.monto),
         )
     }
     val ajustes = libro.ajustes.map {
-        val nombre = if (it.monto < 0) "Plata perdida" else "Sobrante"
+        val que = if (it.monto < 0) "Plata perdida" else "Sobrante"
         Movimiento(
-            it.fecha, Borrable(Borrable.Tipo.Ajuste, it.id), colorDe(it.cuenta),
-            nombre, it.cuenta.etiqueta, it.monto, entraOFalta(it.monto),
+            it.fecha, Borrable(Borrable.Tipo.Ajuste, it.id), color(it.cuenta),
+            que, nombre(it.cuenta), it.monto, entraOFalta(it.monto),
         )
     }
     val pases = libro.pases.map {
         Movimiento(
-            it.fecha, Borrable(Borrable.Tipo.Pase, it.id), colorDe(it.a),
-            "Pase", "${it.de.corta} → ${it.a.corta}", it.monto, Gris,
+            it.fecha, Borrable(Borrable.Tipo.Pase, it.id), color(it.a),
+            "Pase", "${nombre(it.de)} → ${nombre(it.a)}", it.monto, Gris,
         )
     }
     return (ingresos + ajustes + pases).sortedByDescending { it.fecha }.take(60)
 }
 
-private fun diferencia(libro: Libro, cuenta: Cuenta, escrito: String): String {
+private fun diferencia(libro: Libro, cuenta: Long, escrito: String): String {
     if (!libro.tienePlataCargada(cuenta)) return "La primera vez, lo que escribas queda como saldo inicial."
     val segunApp = libro.saldo(cuenta)
     if (escrito.isBlank()) return "Según la app tiene que haber ${formatear(segunApp)}"
@@ -87,49 +92,17 @@ fun PantallaPlata(vm: CuentasViewModel) {
     val c = vm.contar
     val p = vm.pase
     var eligiendoFecha by remember { mutableStateOf(false) }
-    val cuentas = Cuenta.entries.map { it to it.corta }
+    val cuentas = libro.opcionesConSaldo()
     val lista = movimientos(libro)
 
     Pagina {
-        item {
-            Tarjeta {
-                Nota("Tenés en total")
-                val cargadas = Cuenta.entries.any { libro.tienePlataCargada(it) }
-                Text(
-                    if (cargadas) formatear(libro.total) else "—",
-                    color = if (cargadas && libro.total < 0) Rojo else Texto,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                for (cuenta in Cuenta.entries) {
-                    val cargada = libro.tienePlataCargada(cuenta)
-                    val saldo = libro.saldo(cuenta)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Punto(colorDe(cuenta))
-                        Text(cuenta.etiqueta, Modifier.weight(1f), fontSize = 14.sp)
-                        Text(
-                            if (cargada) formatear(saldo) else "sin cargar",
-                            color = when {
-                                !cargada -> Gris
-                                saldo < 0 -> Rojo
-                                else -> Texto
-                            },
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-        }
+        item { TusCuentas(vm) }
         item {
             Tarjeta {
                 Titulo("Anotar plata que entró")
                 Selector(TipoIngreso.entries.map { it to it.etiqueta }, f.tipo) { f.tipo = it }
                 Nota("Entró a")
-                Selector(cuentas, f.cuenta) { f.cuenta = it }
+                Opciones(cuentas, libro.conSaldoO(f.cuenta), "ingreso-a") { f.cuenta = it }
                 CampoMonto(f.monto, { f.monto = it }, "ingreso-monto", Modifier.fillMaxWidth(), "¿Cuánto?")
                 VistaPrevia(f.monto)
                 Campo(f.nota, { f.nota = it }, "Nota (opcional)", "ingreso-nota", Modifier.fillMaxWidth())
@@ -139,29 +112,32 @@ fun PantallaPlata(vm: CuentasViewModel) {
                 }
             }
         }
-        item {
-            Tarjeta {
-                Titulo("Pasar plata")
-                Nota("Sacaste del cajero, cargaste la billetera… No cuenta como gasto.")
-                Nota("De")
-                Selector(cuentas, p.de) { p.de = it }
-                Nota("A")
-                Selector(cuentas, p.a) { p.a = it }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CampoMonto(p.monto, { p.monto = it }, "pase-monto", Modifier.weight(1f), "¿Cuánto?")
-                    Boton("Pasar", { vm.pasarPlata() })
+        if (cuentas.size > 1) {
+            item {
+                Tarjeta {
+                    Titulo("Pasar plata")
+                    Nota("Sacaste del cajero, cargaste la billetera… No cuenta como gasto.")
+                    Nota("De")
+                    Opciones(cuentas, libro.conSaldoO(p.de), "pase-de") { p.de = it }
+                    Nota("A")
+                    Opciones(cuentas, vm.paseA(libro, p), "pase-a") { p.a = it }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CampoMonto(p.monto, { p.monto = it }, "pase-monto", Modifier.weight(1f), "¿Cuánto?")
+                        Boton("Pasar", { vm.pasarPlata() })
+                    }
+                    VistaPrevia(p.monto)
                 }
-                VistaPrevia(p.monto)
             }
         }
         item {
             Tarjeta {
+                val cuenta = libro.conSaldoO(c.cuenta)
                 Titulo("¿Cuadra la plata?")
                 Nota("Contá lo que hay de verdad. Si falta, queda anotado como plata perdida.")
-                Selector(cuentas, c.cuenta) { c.cuenta = it }
+                Opciones(cuentas, cuenta, "contar") { c.cuenta = it }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -169,7 +145,7 @@ fun PantallaPlata(vm: CuentasViewModel) {
                     CampoMonto(c.contado, { c.contado = it }, "contado", Modifier.weight(1f), "Contá y escribí")
                     Boton("Guardar", { vm.contarPlata() })
                 }
-                Nota(diferencia(libro, c.cuenta, c.contado))
+                Nota(diferencia(libro, cuenta, c.contado))
             }
         }
         item { Titulo("Movimientos", Modifier.padding(top = 8.dp)) }
@@ -199,5 +175,74 @@ fun PantallaPlata(vm: CuentasViewModel) {
 
     if (eligiendoFecha) {
         ElegirFecha(f.fecha ?: vm.hoy, { f.fecha = it }, { eligiendoFecha = false }, "Hoy")
+    }
+}
+
+/** El total, una fila por cuenta y el formulario para agregar o cambiar cuentas. */
+@Composable
+private fun TusCuentas(vm: CuentasViewModel) {
+    val libro = vm.libro
+    val f = vm.cuenta
+    val cargadas = libro.cuentasConSaldo.any { libro.tienePlataCargada(it.id) }
+    Tarjeta {
+        Nota("Tenés en total")
+        Text(
+            if (cargadas) formatear(libro.total) else "—",
+            color = if (cargadas && libro.total < 0) Rojo else Texto,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        for (cuenta in libro.cuentasConSaldo + libro.tarjetas) {
+            FilaCuenta(vm, cuenta)
+        }
+        if (!f.abierto) {
+            Boton("+ Agregar cuenta", { vm.nuevaCuenta() }, Modifier.fillMaxWidth())
+        } else {
+            Titulo(if (f.editando == null) "Nueva cuenta" else "Cambiar cuenta", Modifier.padding(top = 6.dp))
+            Campo(
+                f.nombre, { f.nombre = it }, "Nombre (ej. Mercado Pago, Ualá, Visa)", "cuenta-nombre",
+                Modifier.fillMaxWidth(), mayusculas = KeyboardCapitalization.Words,
+            )
+            Opciones(
+                TipoCuenta.entries.map { Opcion(it, it.etiqueta, colorDe(it)) },
+                f.tipo,
+                "cuenta-tipo",
+            ) { f.tipo = it }
+            if (f.tipo == TipoCuenta.Tarjeta) {
+                Nota("Lo que compres con la tarjeta queda en Deudas, en las cuotas que elijas.")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Boton("Cancelar", { f.cerrar() })
+                val editando = f.editando
+                if (editando != null) {
+                    val que = Borrable(Borrable.Tipo.Cuenta, editando)
+                    BotonBorrar(vm.aConfirmar == que, { vm.aConfirmar = que }, { vm.borrar(que) })
+                }
+                BotonPrincipal("Guardar", { vm.guardarCuenta() }, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaCuenta(vm: CuentasViewModel, cuenta: Cuenta) {
+    val libro = vm.libro
+    val (texto, color) = if (cuenta.esTarjeta) {
+        val debe = libro.deudaDeTarjeta(cuenta.id)
+        (if (debe > 0) "Debés ${formatear(debe)}" else "Sin deuda") to (if (debe > 0) Ambar else Gris)
+    } else {
+        val cargada = libro.tienePlataCargada(cuenta.id)
+        val saldo = libro.saldo(cuenta.id)
+        (if (cargada) formatear(saldo) else "sin cargar") to when {
+            !cargada -> Gris
+            saldo < 0 -> Rojo
+            else -> Texto
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Punto(colorDe(cuenta))
+        Text(cuenta.nombre, Modifier.weight(1f), fontSize = 14.sp, maxLines = 1)
+        Text(texto, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        BotonIcono(Iconos.Lapiz, "Cambiar ${cuenta.nombre}") { vm.editarCuenta(cuenta.id) }
     }
 }

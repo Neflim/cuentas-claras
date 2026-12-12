@@ -10,7 +10,7 @@ private const val MAXIMO = 100_000_000_000_000L
 
 /**
  * Entiende lo que uno escribe a mano: `10000`, `10.000`, `10mil`, `10 mil`,
- * `10k`, `$ 6.500,50`, `1,5 mil`. Vacío vale cero.
+ * `10k`, `$ 6.500,50`, `10.50`, `1,5 mil`. Vacío vale cero.
  */
 fun parsearMonto(texto: String): Long {
     var t = texto.trim().lowercase(Locale.ROOT).filterNot { it.isWhitespace() || it == '$' }
@@ -28,9 +28,13 @@ fun parsearMonto(texto: String): Long {
     val noEntiendo = "No entiendo el monto «${texto.trim()}»"
     fun soloDigitos(s: String) = s.all { it in '0'..'9' }
 
-    // Con «mil» se acepta el punto como decimal: 1.5mil = 1500.
+    // Muchos teclados numéricos tienen punto y no coma: un solo punto con una o
+    // dos cifras detrás son centavos (10.50). Con tres cifras son miles (10.500).
+    // Con «mil» también vale: 1.5mil = 1500.
     val punto = t.indexOf('.')
-    if (multiplicador > 1 && ',' !in t && punto >= 0 && t.length - punto - 1 < 3) {
+    val cifrasDetras = t.length - punto - 1
+    val decimal = if (multiplicador > 1) cifrasDetras in 0..2 else cifrasDetras in 1..2
+    if (punto >= 0 && ',' !in t && t.count { it == '.' } == 1 && decimal) {
         t = t.replaceFirst('.', ',')
     }
 

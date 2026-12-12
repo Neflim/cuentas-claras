@@ -89,9 +89,12 @@ def abrir(pantalla, espera=3):
 
 
 def datos_de_ejemplo():
-    """Los mismos datos que usan las pruebas, con las fechas puestas en hoy."""
+    """Datos de la primera versión (con las fechas puestas en hoy): la app los tiene que pasar al formato nuevo.
+
+    Quedan las cuentas Efectivo (11), Banco (12) y Billetera virtual (13).
+    """
     hoy = datetime.date.fromisoformat(shell("date +%F").strip())
-    ejemplo = pathlib.Path(__file__).parent.parent / "app/src/test/resources/datos-de-ejemplo.json"
+    ejemplo = pathlib.Path(__file__).parent.parent / "app/src/test/resources/datos-version-1.json"
     texto = ejemplo.read_text()
     texto = texto.replace("2026-12-12", hoy.isoformat())
     texto = texto.replace("2026-12-15", (hoy + datetime.timedelta(days=3)).isoformat())
@@ -106,63 +109,109 @@ def datos_de_ejemplo():
     )
 
 
+EFECTIVO, BANCO, BILLETERA = 11, 12, 13
+
+
+def escribir(campo, texto):
+    tocar(campo)
+    shell(f"input text {texto}")
+    time.sleep(0.5)
+    cerrar_teclado()
+
+
+def datos():
+    return json.loads(shell(f"cat {DATOS}"))
+
+
+def gasto_llamado(detalle):
+    guardado = datos()
+    gasto = next((g for g in guardado["gastos"] if g["detalle"] == detalle), None)
+    deuda = next((d for d in guardado["deudas"] if gasto and d["gasto_id"] == gasto["id"]), None)
+    return guardado, gasto, deuda
+
+
 def anotar_un_gasto():
     """Como lo haría una persona que entra desde el widget."""
     abrir("anotar", espera=4)
     captura("02-anotar-con-teclado")
     shell("input text Alfajor")
     cerrar_teclado()
-    tocar("monto-billetera")
-    shell("input text 500")
-    cerrar_teclado()
+    tocar(re.escape("fuente-0-Billetera virtual"))
+    escribir("monto-0", "500")
     tocar("Anotar gasto")
     captura("03-anotado")
-    guardado = json.loads(shell(f"cat {DATOS}"))
-    gasto = next((g for g in guardado["gastos"] if g["detalle"] == "Alfajor"), None)
-    if gasto is None or gasto["billetera"] != 50000:
+    _, gasto, _ = gasto_llamado("Alfajor")
+    if gasto is None or gasto["salio"] != [{"cuenta": BILLETERA, "monto": 50000}]:
         raise SystemExit(f"El gasto no quedó bien guardado: {gasto}")
     print("Gasto anotado y guardado:", gasto)
 
 
 def compra_de_ejemplo():
-    """La compra con plata en efectivo y prestada, usando el botón «mil»."""
+    """Una parte en efectivo y otra prestada, usando el botón «000»."""
     abrir("anotar", espera=4)
     shell("input text Maruchan")
     cerrar_teclado()
-    for campo, cifra in (("monto-efectivo", "10"), ("monto-prestado", "6")):
-        tocar(campo)
-        shell(f"input text {cifra}")
-        time.sleep(0.5)
-        tocar(f"{campo}-mil")
-        cerrar_teclado()
-    tocar("acreedor")
-    shell("input text Pedro")
-    cerrar_teclado()
+    tocar(re.escape("fuente-0-Efectivo"))
+    escribir("monto-0", "10")
+    tocar(re.escape("monto-0-000"))
+    tocar(re.escape("+ Pagué una parte con otra cuenta"))
+    tocar(re.escape("fuente-1-Prestada"))
+    escribir("monto-1", "6")
+    tocar(re.escape("monto-1-000"))
+    escribir("acreedor", "Pedro")
     tocar("Anotar gasto")
-    guardado = json.loads(shell(f"cat {DATOS}"))
-    gasto = next((g for g in guardado["gastos"] if g["detalle"] == "Maruchan"), None)
-    deuda = next((d for d in guardado["deudas"] if d["acreedor"] == "Pedro"), None)
-    if not gasto or (gasto["efectivo"], gasto["prestado"]) != (1_000_000, 600_000):
+    _, gasto, deuda = gasto_llamado("Maruchan")
+    if not gasto or gasto["salio"] != [{"cuenta": EFECTIVO, "monto": 1_000_000}] or gasto["prestado"] != 600_000:
         raise SystemExit(f"La compra de ejemplo quedó mal: {gasto}")
-    if not deuda or deuda["monto"] != 600_000 or deuda["gasto_id"] != gasto["id"]:
+    if not deuda or deuda["monto"] != 600_000 or deuda["acreedor"] != "Pedro":
         raise SystemExit(f"La deuda de la compra quedó mal: {deuda}")
     print("Compra con plata prestada anotada, con su deuda")
+
+
+def tarjeta_en_cuotas():
+    """Agregar una tarjeta y comprar en 3 cuotas."""
+    abrir("plata")
+    tocar(re.escape("+ Agregar cuenta"))
+    escribir("cuenta-nombre", "Visa")
+    tocar(re.escape("cuenta-tipo-Tarjeta de crédito"))
+    tocar("Guardar")
+    visa = next((c for c in datos()["cuentas"] if c["nombre"] == "Visa"), None)
+    if visa is None or visa["tipo"] != "Tarjeta":
+        raise SystemExit(f"No se agregó la tarjeta: {datos()['cuentas']}")
+
+    abrir("anotar", espera=4)
+    shell("input text Zapatillas")
+    cerrar_teclado()
+    tocar("fuente-0-Visa")
+    escribir("monto-0", "90")
+    tocar(re.escape("monto-0-000"))
+    tocar("cuotas-3")
+    captura("04-con-tarjeta")
+    tocar("Anotar gasto")
+    _, gasto, deuda = gasto_llamado("Zapatillas")
+    if not gasto or gasto["salio"] != [{"cuenta": visa["id"], "monto": 9_000_000}]:
+        raise SystemExit(f"La compra con tarjeta quedó mal: {gasto}")
+    if not deuda or (deuda["tarjeta"], deuda["cuotas"], deuda["monto"]) != (visa["id"], 3, 9_000_000):
+        raise SystemExit(f"La deuda de la tarjeta quedó mal: {deuda}")
+    abrir("deudas")
+    captura("11-deudas-en-cuotas")
+    print("Compra con tarjeta en 3 cuotas anotada")
 
 
 def pasar_plata():
     """Sacar del cajero: la plata cambia de lugar sin ser un gasto."""
     abrir("plata")
-    antes = json.loads(shell(f"cat {DATOS}"))
-    tocar("pase-monto")
-    shell("input text 1000")
-    cerrar_teclado()
+    antes = datos()
+    tocar("pase-de-Banco")
+    tocar("pase-a-Efectivo")
+    escribir("pase-monto", "1000")
     tocar("Pasar")
-    captura("03-pasar-plata")
-    guardado = json.loads(shell(f"cat {DATOS}"))
+    captura("12-pasar-plata")
+    guardado = datos()
     pase = guardado["pases"][-1]
     if len(guardado["pases"]) != len(antes["pases"]) + 1 or pase["monto"] != 100_000:
         raise SystemExit(f"El pase no quedó bien: {guardado['pases']}")
-    if (pase["de"], pase["a"]) != ("Banco", "Efectivo") or guardado["gastos"] != antes["gastos"]:
+    if (pase["de"], pase["a"]) != (BANCO, EFECTIVO) or guardado["gastos"] != antes["gastos"]:
         raise SystemExit(f"El pase no quedó bien: {pase}")
     print("Plata pasada de Banco a Efectivo")
 
@@ -178,7 +227,7 @@ def exportar_a_excel():
         captura("fallo-csv")
         raise SystemExit(f"No se exportó el CSV: {nombres}")
     texto = shell(f"cat '/sdcard/Download/{archivo}'")
-    if "Efectivo;Banco;Billetera virtual;Prestado;Total" not in texto or "Nafta" not in texto:
+    if '"Efectivo";"Banco";"Billetera virtual";Prestado;Total' not in texto or "Nafta" not in texto:
         raise SystemExit(f"El CSV no tiene lo esperado: {texto[:300]}")
     print("Exportado para Excel:", archivo)
 
@@ -261,6 +310,7 @@ try:
     pasar_plata()
     anotar_un_gasto()
     compra_de_ejemplo()
+    tarjeta_en_cuotas()
     restaurar_la_copia(*copia)
     probar_widgets()
 finally:

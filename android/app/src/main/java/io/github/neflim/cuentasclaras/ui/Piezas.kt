@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -117,6 +119,7 @@ fun Campo(
     alTerminar: (() -> Unit)? = null,
     icono: ImageVector? = null,
     destacado: Boolean = false,
+    alInicio: (@Composable () -> Unit)? = null,
     alFinal: (@Composable () -> Unit)? = null,
 ) {
     val foco = LocalFocusManager.current
@@ -150,6 +153,7 @@ fun Campo(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (icono != null) Icon(icono, null, Modifier.size(17.dp), tint = Gris)
+                alInicio?.invoke()
                 Box(Modifier.weight(1f)) {
                     if (valor.isEmpty()) Text(ayuda, color = Color(0xFF666666), fontSize = 16.sp, maxLines = 1)
                     interior()
@@ -160,7 +164,10 @@ fun Campo(
     )
 }
 
-/** Campo de plata, con un botón «mil» porque el teclado numérico no tiene letras. */
+/**
+ * Campo de plata: con «$» adelante para que quede claro qué se escribe, y un
+ * botón «000» que agrega tres ceros (10 → 10000), porque casi todo se paga en miles.
+ */
 @Composable
 fun CampoMonto(
     valor: String,
@@ -170,23 +177,64 @@ fun CampoMonto(
     ayuda: String = "0",
     alTerminar: (() -> Unit)? = null,
 ) {
-    val conMil = valor.trim().endsWith("mil")
-    Campo(valor, alCambiar, ayuda, etiqueta, modifier, numerico = true, alTerminar = alTerminar) {
+    // Solo con cifras sueltas: «10,5» + 000 no tendría sentido.
+    val sePuede = valor.isNotBlank() && valor.trim().all { it in '0'..'9' }
+    Campo(
+        valor, alCambiar, ayuda, etiqueta, modifier, numerico = true, alTerminar = alTerminar,
+        alInicio = { Text("$", color = Gris, fontSize = 16.sp) },
+    ) {
         Text(
-            "mil",
+            "000",
             Modifier
-                .testTag("$etiqueta-mil")
+                .testTag("$etiqueta-000")
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (conMil) Blanco else Color(0xFF222222))
+                .background(if (sePuede) Color(0xFF2E2E2E) else Color(0xFF161616))
                 .focusProperties { canFocus = false }
-                .clickable(enabled = valor.isNotBlank()) {
-                    val sinMil = valor.trim().removeSuffix("mil").trim()
-                    alCambiar(if (conMil) sinMil else "$sinMil mil")
-                }
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            color = if (conMil) Negro else Gris,
-            fontSize = 12.sp,
+                .clickable(enabled = sePuede) { alCambiar(valor.trim() + "000") }
+                .padding(horizontal = 9.dp, vertical = 4.dp),
+            color = if (sePuede) Texto else Color(0xFF555555),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+/** Una opción de [Opciones]: el valor, lo que se lee y, si tiene, su color. */
+data class Opcion<T>(val valor: T, val nombre: String, val color: Color? = null)
+
+/**
+ * Pastillas para elegir una opción. A diferencia de [Selector], bajan de
+ * renglón si no entran: sirve para listas que crecen, como las cuentas.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> Opciones(
+    opciones: List<Opcion<T>>,
+    elegida: T,
+    etiqueta: String,
+    alElegir: (T) -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        for (o in opciones) {
+            val activa = o.valor == elegida
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (activa) Blanco else Color(0xFF191919))
+                    .border(1.dp, if (activa) Blanco else Borde, CircleShape)
+                    .clickable { alElegir(o.valor) }
+                    .testTag("$etiqueta-${o.nombre}")
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (o.color != null) Punto(o.color)
+                Text(o.nombre, color = if (activa) Negro else Color(0xFFCFCFCF), fontSize = 13.sp, maxLines = 1)
+            }
+        }
     }
 }
 

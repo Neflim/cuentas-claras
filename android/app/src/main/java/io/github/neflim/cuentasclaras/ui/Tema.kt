@@ -5,14 +5,17 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import io.github.neflim.cuentasclaras.nucleo.Cuenta
+import io.github.neflim.cuentasclaras.nucleo.Libro
+import io.github.neflim.cuentasclaras.nucleo.TipoCuenta
 
-// Fondo negro y un color por lugar donde está la plata.
+// Fondo negro y un color por tipo de cuenta.
 val Fondo = Color(0xFF000000)
 val Panel = Color(0xFF111111)
 val Borde = Color(0xFF262626)
 val Texto = Color(0xFFEDEDED)
 val Gris = Color(0xFF8A8A8A)
 val Celeste = Color(0xFF4CB8FF)
+val Rosa = Color(0xFFF472B6)
 val Ambar = Color(0xFFF5B942)
 val Violeta = Color(0xFFB084F5)
 val Rojo = Color(0xFFFF8C97)
@@ -20,11 +23,17 @@ val Verde = Color(0xFF6EE7A8)
 val Blanco = Color(0xFFF2F2F2)
 val Negro = Color(0xFF0A0A0A)
 
-fun colorDe(cuenta: Cuenta) = when (cuenta) {
-    Cuenta.Efectivo -> Verde
-    Cuenta.Banco -> Celeste
-    Cuenta.Billetera -> Violeta
+fun colorDe(tipo: TipoCuenta) = when (tipo) {
+    TipoCuenta.Efectivo -> Verde
+    TipoCuenta.Banco -> Celeste
+    TipoCuenta.Billetera -> Violeta
+    TipoCuenta.Tarjeta -> Rosa
 }
+
+fun colorDe(cuenta: Cuenta) = colorDe(cuenta.tipo)
+
+/** Las cuentas que tienen saldo, para elegir de dónde sale o adónde entra la plata. */
+fun Libro.opcionesConSaldo(): List<Opcion<Long>> = cuentasConSaldo.map { Opcion(it.id, it.nombre, colorDe(it)) }
 
 @Composable
 fun Tema(contenido: @Composable () -> Unit) {

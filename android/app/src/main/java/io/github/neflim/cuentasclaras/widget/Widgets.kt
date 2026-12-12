@@ -11,7 +11,6 @@ import android.widget.RemoteViews
 import io.github.neflim.cuentasclaras.MainActivity
 import io.github.neflim.cuentasclaras.R
 import io.github.neflim.cuentasclaras.nucleo.Almacen
-import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Libro
 import io.github.neflim.cuentasclaras.nucleo.Urgencia
 import io.github.neflim.cuentasclaras.nucleo.formatear
@@ -47,15 +46,18 @@ private fun vistaResumen(context: Context): RemoteViews {
         return vista
     }
 
-    fun saldo(cuenta: Cuenta, monto: Int) {
-        val cargada = libro.tienePlataCargada(cuenta)
-        val valor = libro.saldo(cuenta)
-        vista.setTextViewText(monto, if (cargada) formatear(valor) else "—")
-        vista.setTextColor(monto, Color.parseColor(if (cargada && valor < 0) "#FF8C97" else "#EDEDED"))
+    val cargadas = libro.cuentasConSaldo.filter { libro.tienePlataCargada(it.id) }
+    if (cargadas.isEmpty()) {
+        vista.setTextViewText(R.id.total, "Tenés —")
+        vista.setTextViewText(R.id.cuentas, "Cargá tu plata en la app")
+    } else {
+        vista.setTextViewText(R.id.total, "Tenés ${formatear(libro.total)}")
+        vista.setTextColor(R.id.total, Color.parseColor(if (libro.total < 0) "#FF8C97" else "#EDEDED"))
+        vista.setTextViewText(
+            R.id.cuentas,
+            cargadas.joinToString(" · ") { "${it.nombre} ${formatear(libro.saldo(it.id))}" },
+        )
     }
-    saldo(Cuenta.Efectivo, R.id.saldo_efectivo)
-    saldo(Cuenta.Banco, R.id.saldo_banco)
-    saldo(Cuenta.Billetera, R.id.saldo_billetera)
 
     val hoy = LocalDate.now()
     val (lunes, domingo) = semana(hoy)
@@ -69,7 +71,7 @@ private fun vistaResumen(context: Context): RemoteViews {
     if (libro.deudaTotal > 0) {
         texto = "Debés ${formatear(libro.deudaTotal)}"
         color = "#F5B942"
-        val proxima = libro.deudasPendientes().firstOrNull()?.vence
+        val proxima = libro.deudasPendientes().firstOrNull()?.proximoVence
         if (proxima != null) {
             val (cuando, urgencia) = vencimiento(proxima, hoy)
             texto += " · $cuando"

@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.CuentasViewModel
 import io.github.neflim.cuentasclaras.Periodo
-import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Resumen
 import io.github.neflim.cuentasclaras.nucleo.corta
 import io.github.neflim.cuentasclaras.nucleo.formatear
@@ -83,8 +82,9 @@ fun PantallaResumen(vm: CuentasViewModel) {
             }
         }
         item {
-            val partes = Cuenta.entries.map { Triple(colorDe(it), it.corta, r.porCuenta[it] ?: 0L) } +
-                Triple(Ambar, "Prestada", r.prestado)
+            val partes = libro.cuentas.filter { (r.porCuenta[it.id] ?: 0L) > 0 }
+                .map { Triple(colorDe(it), it.nombre, r.porCuenta.getValue(it.id)) } +
+                listOfNotNull(if (r.prestado > 0) Triple(Ambar, "Prestada", r.prestado) else null)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (fila in partes.chunked(2)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

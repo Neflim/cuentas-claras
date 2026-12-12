@@ -2,6 +2,22 @@
 
 Qué cambió en cada versión de Cuentas Claras Individual. Lo más nuevo va arriba.
 
+## 0.2.0 (12/12/2026)
+
+Cambios pedidos por quienes la probaron.
+
+- **Cuentas con nombre**: agregá las tuyas (Mercado Pago, Ualá, Naranja X, tu banco…) desde
+  «Plata». Lo que ya tenías anotado queda en «Efectivo», «Banco» y «Billetera virtual»; podés
+  cambiarles el nombre.
+- **Tarjeta de crédito**: agregala como cuenta y elegí en cuántas cuotas pagás. La compra cuenta
+  como gasto ese día y las cuotas quedan en Deudas.
+- **Deudas en cuotas**: cuántas son, cuánto vale cada una y en cuál vas. Cada pago avanza una
+  cuota y muestra cuándo vence la próxima.
+- **Centavos**: ahora se pueden escribir con punto (`10.50`), porque muchos teclados no tienen coma.
+- **Montos más claros**: los campos de plata tienen un «$» adelante, y el botón «mil» pasó a ser
+  «000», que agrega tres ceros (10 → 10.000).
+- Una compra que se paga con dos cuentas se anota con «+ Pagué una parte con otra cuenta».
+
 ## 0.1.0 (12/12/2026)
 
 Primera versión para probar.

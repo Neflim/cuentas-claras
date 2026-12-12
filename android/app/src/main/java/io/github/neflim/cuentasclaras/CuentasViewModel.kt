@@ -3,15 +3,16 @@ package io.github.neflim.cuentasclaras
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import io.github.neflim.cuentasclaras.nucleo.Almacen
 import io.github.neflim.cuentasclaras.nucleo.Aviso
-import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.DatosGasto
 import io.github.neflim.cuentasclaras.nucleo.Libro
+import io.github.neflim.cuentasclaras.nucleo.PRESTADA
+import io.github.neflim.cuentasclaras.nucleo.TipoCuenta
 import io.github.neflim.cuentasclaras.nucleo.TipoIngreso
 import io.github.neflim.cuentasclaras.nucleo.aJson
 import io.github.neflim.cuentasclaras.nucleo.ahora
@@ -29,20 +30,27 @@ enum class Periodo { Semana, Mes }
 
 /** Lo que se puede borrar. Borrar pide un segundo toque de confirmación. */
 data class Borrable(val tipo: Tipo, val id: Long) {
-    enum class Tipo { Gasto, Ingreso, Ajuste, Pago, Deuda, Pase }
+    enum class Tipo { Gasto, Ingreso, Ajuste, Pago, Deuda, Pase, Cuenta }
 }
 
 /** Mensaje del último movimiento. `momento` distingue dos iguales seguidos. */
 data class Mensaje(val texto: String, val error: Boolean, val momento: Long = System.nanoTime())
 
+/** Una parte de lo que se pagó: de qué cuenta (o [PRESTADA]) y cuánto. */
+class Parte(fuente: Long?, monto: String = "") {
+    var fuente by mutableStateOf(fuente)
+    var monto by mutableStateOf(monto)
+}
+
 class FormGasto {
     var detalle by mutableStateOf("")
     var lugar by mutableStateOf("")
-    /** Lo escrito para cada cuenta. */
-    val montos = mutableStateMapOf<Cuenta, String>()
-    fun monto(cuenta: Cuenta): String = montos[cuenta].orEmpty()
 
-    var prestado by mutableStateOf("")
+    /** Casi siempre una sola; «+ Otra» suma más para las compras que se pagan con dos. */
+    val partes = mutableStateListOf(Parte(null))
+
+    /** Para la parte con tarjeta o con plata prestada. */
+    var cuotas by mutableStateOf("1")
     var acreedor by mutableStateOf("")
     var vence by mutableStateOf<LocalDate?>(null)
 
@@ -53,11 +61,12 @@ class FormGasto {
     /** Gasto que se está corrigiendo, si hay uno. */
     var editando by mutableStateOf<Long?>(null)
 
-    fun limpiar() {
+    fun limpiar(fuente: Long?) {
         detalle = ""
         lugar = ""
-        montos.clear()
-        prestado = ""
+        partes.clear()
+        partes.add(Parte(fuente))
+        cuotas = "1"
         acreedor = ""
         vence = null
         fecha = null
@@ -67,7 +76,7 @@ class FormGasto {
 }
 
 class FormIngreso {
-    var cuenta by mutableStateOf(Cuenta.Banco)
+    var cuenta by mutableStateOf<Long?>(null)
     var tipo by mutableStateOf(TipoIngreso.Sueldo)
     var monto by mutableStateOf("")
     var nota by mutableStateOf("")
@@ -75,7 +84,7 @@ class FormIngreso {
 }
 
 class FormContar {
-    var cuenta by mutableStateOf(Cuenta.Efectivo)
+    var cuenta by mutableStateOf<Long?>(null)
     var contado by mutableStateOf("")
 }
 
@@ -84,13 +93,18 @@ class FormDeuda {
     var motivo by mutableStateOf("")
     var monto by mutableStateOf("")
     var vence by mutableStateOf<LocalDate?>(null)
-    var entroA by mutableStateOf<Cuenta?>(null)
+    var entroA by mutableStateOf<Long?>(null)
+    var enCuotas by mutableStateOf(false)
+    var cuotas by mutableStateOf("")
+
+    /** La cuota que toca pagar ahora: 1 si recién empieza. */
+    var cuotaActual by mutableStateOf("1")
 }
 
-/** Pasar plata de una cuenta a otra. Arranca en el caso más común: el cajero. */
+/** Pasar plata de una cuenta a otra. */
 class FormPase {
-    var de by mutableStateOf(Cuenta.Banco)
-    var a by mutableStateOf(Cuenta.Efectivo)
+    var de by mutableStateOf<Long?>(null)
+    var a by mutableStateOf<Long?>(null)
     var monto by mutableStateOf("")
 }
 
@@ -98,8 +112,31 @@ class FormPago {
     /** Deuda a la que se le está anotando un pago. */
     var deudaId by mutableStateOf<Long?>(null)
     var monto by mutableStateOf("")
-    var de by mutableStateOf(Cuenta.Efectivo)
+    var de by mutableStateOf<Long?>(null)
 }
+
+/** Agregar una cuenta o cambiarle el nombre. */
+class FormCuenta {
+    var abierto by mutableStateOf(false)
+    var editando by mutableStateOf<Long?>(null)
+    var nombre by mutableStateOf("")
+    var tipo by mutableStateOf(TipoCuenta.Billetera)
+
+    fun cerrar() {
+        abierto = false
+        editando = null
+        nombre = ""
+        tipo = TipoCuenta.Billetera
+    }
+}
+
+/** Una cuenta con saldo: la elegida si sigue existiendo, si no la primera. */
+fun Libro.conSaldoO(elegida: Long?): Long =
+    elegida?.takeIf { id -> cuentasConSaldo.any { it.id == id } } ?: cuentasConSaldo.first().id
+
+/** Cuántas cuotas: vacío es 1. */
+private fun leerCuotas(texto: String): Int =
+    if (texto.isBlank()) 1 else texto.trim().toIntOrNull() ?: throw Aviso("Escribí cuántas cuotas son, en números")
 
 class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     private val almacen = Almacen(app.filesDir)
@@ -129,9 +166,10 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     val gasto = FormGasto()
     val ingreso = FormIngreso()
     val contar = FormContar()
-    val pase = FormPase()
     val deuda = FormDeuda()
+    val pase = FormPase()
     val pago = FormPago()
+    val cuenta = FormCuenta()
 
     init {
         try {
@@ -139,6 +177,14 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             errorDeCarga = e.message ?: "No se pudieron leer los datos"
         }
+        gasto.limpiar(fuenteHabitual())
+    }
+
+    /** La cuenta de la última compra: suele ser la de siempre. */
+    private fun fuenteHabitual(): Long {
+        val ultima = libro.gastos.maxByOrNull { it.id }
+        return ultima?.salio?.keys?.firstOrNull { libro.cuenta(it) != null }
+            ?: if (ultima != null && ultima.prestado > 0) PRESTADA else libro.cuentasConSaldo.first().id
     }
 
     fun alVolver() {
@@ -155,7 +201,7 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     /** Lo que piden los widgets al abrir la app. */
     fun abrir(destino: String) {
         if (destino == "anotar") {
-            if (gasto.editando != null) gasto.limpiar()
+            if (gasto.editando != null) gasto.limpiar(fuenteHabitual())
             ir(Pantalla.Anotar)
             pedirFoco = true
         } else {
@@ -187,15 +233,39 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun enRojo(l: Libro, cuenta: Long): String {
+        val saldo = l.saldo(cuenta)
+        if (saldo >= 0 || !l.tienePlataCargada(cuenta)) return ""
+        return ". Ojo, saldo en rojo (${l.cuenta(cuenta)?.nombre}: ${formatear(saldo)})"
+    }
+
     // ---- Gastos ----
+
+    fun agregarParte() {
+        // La segunda parte arranca en otra cuenta, que es lo más probable.
+        val usadas = gasto.partes.map { it.fuente }
+        gasto.partes.add(Parte(libro.cuentasConSaldo.firstOrNull { it.id !in usadas }?.id ?: PRESTADA))
+    }
+
+    fun quitarParte(indice: Int) {
+        if (gasto.partes.size > 1) gasto.partes.removeAt(indice)
+    }
 
     fun anotarGasto() {
         val f = gasto
         val editando = f.editando
         val anotado = modificar { l ->
             val base = l.gastos.firstOrNull { it.id == editando }?.fecha ?: ahora()
-            val prestado = parsearMonto(f.prestado)
-            val salio = Cuenta.entries.associateWith { parsearMonto(f.monto(it)) }
+            if (f.partes.any { it.fuente == null }) throw Aviso("Elegí de dónde salió la plata")
+            val salio = mutableMapOf<Long, Long>()
+            var prestado = 0L
+            for (p in f.partes) {
+                val monto = parsearMonto(p.monto)
+                if (p.fuente == PRESTADA) prestado += monto else salio.merge(p.fuente!!, monto, Long::plus)
+            }
+            val tarjeta = salio.keys.mapNotNull { l.cuenta(it) }.firstOrNull { it.esTarjeta }
+            val financia = tarjeta != null || prestado > 0
+            val cuotas = if (financia) leerCuotas(f.cuotas) else 1
             val datos = DatosGasto(
                 fecha = (f.fecha ?: base.toLocalDate()).atTime(f.hora ?: base.toLocalTime()),
                 detalle = f.detalle,
@@ -203,24 +273,20 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
                 salio = salio,
                 prestado = prestado,
                 acreedor = f.acreedor,
-                vence = if (prestado > 0) f.vence else null,
+                vence = if (financia) f.vence else null,
+                cuotas = cuotas,
             )
             val nuevo = l.guardarGasto(editando, datos)
             val total = formatear(salio.values.sum() + prestado)
             var texto = if (editando != null) "Cambios guardados ($total)" else "Anotado: $total"
-            // Solo se avisa si hay plata cargada: sin eso el saldo no dice nada.
-            for (cuenta in Cuenta.entries) {
-                texto += enRojo(nuevo, cuenta)
+            val deuda = nuevo.deudas.firstOrNull { it.gastoId == (editando ?: nuevo.gastos.last().id) }
+            if (deuda != null && deuda.enCuotas) {
+                texto += ", en ${deuda.cuotas} cuotas de ${formatear(deuda.valorCuota)}"
             }
+            for (c in salio.keys) texto += enRojo(nuevo, c)
             nuevo to texto
         }
-        if (anotado) f.limpiar()
-    }
-
-    private fun enRojo(l: Libro, cuenta: Cuenta): String {
-        val saldo = l.saldo(cuenta)
-        if (saldo >= 0 || !l.tienePlataCargada(cuenta)) return ""
-        return ". Ojo, saldo en rojo (${cuenta.etiqueta}: ${formatear(saldo)})"
+        if (anotado) f.limpiar(f.partes.first().fuente)
     }
 
     fun editarGasto(id: Long) {
@@ -228,10 +294,12 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         val d = libro.deudas.firstOrNull { it.gastoId == id }
         gasto.detalle = g.detalle
         gasto.lugar = g.lugar
-        gasto.montos.clear()
-        g.salio.forEach { (cuenta, monto) -> gasto.montos[cuenta] = paraEditar(monto) }
-        gasto.prestado = paraEditar(g.prestado)
-        gasto.acreedor = d?.acreedor.orEmpty()
+        gasto.partes.clear()
+        g.salio.forEach { (cuenta, monto) -> gasto.partes.add(Parte(cuenta, paraEditar(monto))) }
+        if (g.prestado > 0) gasto.partes.add(Parte(PRESTADA, paraEditar(g.prestado)))
+        if (gasto.partes.isEmpty()) gasto.partes.add(Parte(fuenteHabitual()))
+        gasto.acreedor = if (d?.tarjeta == null) d?.acreedor.orEmpty() else ""
+        gasto.cuotas = (d?.cuotas ?: 1).toString()
         gasto.vence = d?.vence
         gasto.fecha = g.fecha.toLocalDate()
         gasto.hora = g.fecha.toLocalTime()
@@ -240,8 +308,38 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelarEdicion() {
-        gasto.limpiar()
+        gasto.limpiar(fuenteHabitual())
         mensaje = null
+    }
+
+    // ---- Cuentas ----
+
+    fun nuevaCuenta() {
+        cuenta.cerrar()
+        cuenta.abierto = true
+        mensaje = null
+    }
+
+    fun editarCuenta(id: Long) {
+        val c = libro.cuenta(id) ?: return
+        cuenta.abierto = true
+        cuenta.editando = id
+        cuenta.nombre = c.nombre
+        cuenta.tipo = c.tipo
+        mensaje = null
+    }
+
+    fun guardarCuenta() {
+        val f = cuenta
+        val id = f.editando
+        val listo = modificar { l ->
+            if (id == null) {
+                l.agregarCuenta(f.nombre, f.tipo) to "Cuenta agregada: ${f.nombre.trim()}"
+            } else {
+                l.cambiarCuenta(id, f.nombre, f.tipo) to "Cuenta guardada"
+            }
+        }
+        if (listo) f.cerrar()
     }
 
     // ---- Plata ----
@@ -252,8 +350,9 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
             val monto = parsearMonto(f.monto)
             val momento = ahora()
             val fecha = (f.fecha ?: momento.toLocalDate()).atTime(momento.toLocalTime())
-            l.agregarIngreso(fecha, f.cuenta, f.tipo, monto, f.nota) to
-                "Anotado: ${formatear(monto)} (${f.cuenta.etiqueta})"
+            val cuenta = l.conSaldoO(f.cuenta)
+            l.agregarIngreso(fecha, cuenta, f.tipo, monto, f.nota) to
+                "Anotado: ${formatear(monto)} (${l.cuenta(cuenta)?.nombre})"
         }
         if (anotado) {
             f.monto = ""
@@ -265,7 +364,7 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     fun contarPlata() {
         val f = contar
         if (f.contado.isBlank()) return error("Escribí cuánta plata hay")
-        val anotado = modificar { l -> l.contarPlata(ahora(), f.cuenta, parsearMonto(f.contado)) }
+        val anotado = modificar { l -> l.contarPlata(ahora(), l.conSaldoO(f.cuenta), parsearMonto(f.contado)) }
         if (anotado) f.contado = ""
     }
 
@@ -273,10 +372,19 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         val f = pase
         val anotado = modificar { l ->
             val monto = parsearMonto(f.monto)
-            val nuevo = l.pasarPlata(ahora(), f.de, f.a, monto)
-            nuevo to "Pasaste ${formatear(monto)} de ${f.de.etiqueta} a ${f.a.etiqueta}${enRojo(nuevo, f.de)}"
+            val de = l.conSaldoO(f.de)
+            val a = paseA(l, f)
+            val nuevo = l.pasarPlata(ahora(), de, a, monto)
+            nuevo to "Pasaste ${formatear(monto)} de ${l.cuenta(de)?.nombre} a ${l.cuenta(a)?.nombre}${enRojo(nuevo, de)}"
         }
         if (anotado) f.monto = ""
+    }
+
+    /** Adónde va un pase: la elegida, o la primera distinta de la de origen. */
+    fun paseA(l: Libro, f: FormPase): Long {
+        val de = l.conSaldoO(f.de)
+        return f.a?.takeIf { id -> l.cuentasConSaldo.any { it.id == id } }
+            ?: l.cuentasConSaldo.firstOrNull { it.id != de }?.id ?: de
     }
 
     // ---- Deudas ----
@@ -284,9 +392,15 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     fun anotarDeuda() {
         val f = deuda
         val anotada = modificar { l ->
-            val monto = parsearMonto(f.monto)
-            l.agregarDeuda(ahora(), f.acreedor, f.motivo, monto, f.vence, f.entroA) to
-                "Deuda anotada: ${formatear(monto)} a ${f.acreedor.trim()}"
+            val nuevo = if (f.enCuotas) {
+                val cuotas = leerCuotas(f.cuotas)
+                val valor = parsearMonto(f.monto)
+                val actual = f.cuotaActual.trim().toIntOrNull() ?: throw Aviso("Escribí en qué cuota vas, en números")
+                l.agregarDeuda(ahora(), f.acreedor, f.motivo, valor * cuotas, f.vence, null, cuotas, actual - 1)
+            } else {
+                l.agregarDeuda(ahora(), f.acreedor, f.motivo, parsearMonto(f.monto), f.vence, f.entroA)
+            }
+            nuevo to "Deuda anotada: ${formatear(nuevo.deudas.last().restante)} a ${f.acreedor.trim()}"
         }
         if (anotada) {
             f.acreedor = ""
@@ -294,13 +408,16 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
             f.monto = ""
             f.vence = null
             f.entroA = null
+            f.enCuotas = false
+            f.cuotas = ""
+            f.cuotaActual = "1"
         }
     }
 
     fun empezarPago(deudaId: Long) {
         val d = libro.deudas.firstOrNull { it.id == deudaId } ?: return
         pago.deudaId = deudaId
-        pago.monto = paraEditar(d.restante)
+        pago.monto = paraEditar(d.aPagarAhora)
         mensaje = null
     }
 
@@ -308,7 +425,14 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         val id = pago.deudaId ?: return
         val anotado = modificar { l ->
             val monto = parsearMonto(pago.monto)
-            l.pagarDeuda(id, ahora(), monto, pago.de) to "Pago anotado: ${formatear(monto)}"
+            val nuevo = l.pagarDeuda(id, ahora(), monto, l.conSaldoO(pago.de))
+            val d = nuevo.deudas.first { it.id == id }
+            val texto = when {
+                d.restante == 0L -> "Pago anotado: ${formatear(monto)}. ¡Deuda saldada!"
+                d.enCuotas -> "Pago anotado: ${formatear(monto)}. Ahora vas por la cuota ${d.cuotaActual} de ${d.cuotas}"
+                else -> "Pago anotado: ${formatear(monto)}"
+            }
+            nuevo to texto
         }
         if (anotado) {
             pago.deudaId = null
@@ -316,7 +440,7 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---- Borrar y ajustes ----
+    // ---- Borrar ----
 
     fun borrar(que: Borrable) {
         modificar { l ->
@@ -327,9 +451,15 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
                 Borrable.Tipo.Pago -> l.borrarPago(que.id)
                 Borrable.Tipo.Deuda -> l.borrarDeuda(que.id)
                 Borrable.Tipo.Pase -> l.borrarPase(que.id)
+                Borrable.Tipo.Cuenta -> l.borrarCuenta(que.id)
             } to "Borrado"
         }
-        if (que.tipo == Borrable.Tipo.Gasto && gasto.editando == que.id) gasto.limpiar()
+        if (que.tipo == Borrable.Tipo.Gasto && gasto.editando == que.id) gasto.limpiar(fuenteHabitual())
+        if (que.tipo == Borrable.Tipo.Cuenta && libro.cuenta(que.id) == null) {
+            cuenta.cerrar()
+            // Lo que apuntaba a esa cuenta en los formularios vuelve a la habitual.
+            for (p in gasto.partes) if (p.fuente == que.id) p.fuente = fuenteHabitual()
+        }
     }
 
     // ---- Archivos ----
@@ -360,8 +490,9 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
             val texto = entrada.use { it.readBytes().decodeToString() }.removePrefix("﻿")
             libro = almacen.restaurar(texto)
             errorDeCarga = null
-            gasto.limpiar()
+            gasto.limpiar(fuenteHabitual())
             pago.deudaId = null
+            cuenta.cerrar()
             mensaje = Mensaje("Copia restaurada", false)
             actualizarWidgets(getApplication())
         } catch (e: Aviso) {

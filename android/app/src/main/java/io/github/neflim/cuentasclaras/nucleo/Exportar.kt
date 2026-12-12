@@ -8,39 +8,39 @@ private val NUMERO = Regex("-[0-9]+(\\.[0-9]+)?")
 
 fun csv(libro: Libro): String {
     fun monto(c: Long) = if (c == 0L) "" else formatear(c).replace("$", "").replace(".", "")
+    val cuentas = libro.cuentas
 
-    /** Una columna por cuenta, con el monto solo en la que corresponde. */
-    fun en(cuenta: Cuenta, c: Long) = Cuenta.entries.map { if (it == cuenta) monto(c) else "" }
+    /** Una columna por cuenta, con el monto solo en las que corresponde. */
+    fun columnas(montos: Map<Long, Long>) = cuentas.map { monto(montos[it.id] ?: 0) }
 
     // Fecha, y después: movimiento, detalle, lugar, una por cuenta, prestado, total.
     val filas = mutableListOf<Pair<LocalDateTime, List<String>>>()
     for (g in libro.gastos) {
-        filas += g.fecha to listOf("Gasto", g.detalle, g.lugar) +
-            Cuenta.entries.map { monto(g.de(it)) } + listOf(monto(g.prestado), monto(g.total))
+        val deuda = libro.deudas.firstOrNull { it.gastoId == g.id }
+        val detalle = if (deuda != null && deuda.enCuotas) "${g.detalle} (${deuda.cuotas} cuotas)" else g.detalle
+        filas += g.fecha to listOf("Gasto", detalle, g.lugar) +
+            columnas(g.salio) + listOf(monto(g.prestado), monto(g.total))
     }
     for (i in libro.ingresos) {
-        filas += i.fecha to listOf(i.tipo.etiqueta, i.nota, "") + en(i.cuenta, i.monto) + listOf("", monto(i.monto))
+        filas += i.fecha to listOf(i.tipo.etiqueta, i.nota, "") +
+            columnas(mapOf(i.cuenta to i.monto)) + listOf("", monto(i.monto))
     }
     for (d in libro.deudas) {
         for (p in d.pagos) {
             filas += p.fecha to listOf("Pago de deuda", d.motivo, d.acreedor) +
-                en(p.de, p.monto) + listOf("", monto(p.monto))
+                columnas(mapOf(p.de to p.monto)) + listOf("", monto(p.monto))
         }
     }
     for (a in libro.ajustes) {
         val que = if (a.monto < 0) "Plata perdida" else "Sobrante"
-        filas += a.fecha to listOf(que, "", "") + en(a.cuenta, a.monto) + listOf("", monto(a.monto))
+        filas += a.fecha to listOf(que, "", "") + columnas(mapOf(a.cuenta to a.monto)) + listOf("", monto(a.monto))
     }
     for (p in libro.pases) {
         // Resta en la cuenta de donde salió y suma en la otra.
-        filas += p.fecha to listOf("Pase", "${p.de.etiqueta} a ${p.a.etiqueta}", "") +
-            Cuenta.entries.map {
-                when (it) {
-                    p.de -> monto(-p.monto)
-                    p.a -> monto(p.monto)
-                    else -> ""
-                }
-            } + listOf("", "")
+        val de = libro.cuenta(p.de)?.nombre.orEmpty()
+        val a = libro.cuenta(p.a)?.nombre.orEmpty()
+        filas += p.fecha to listOf("Pase", "$de a $a", "") +
+            columnas(mapOf(p.de to -p.monto, p.a to p.monto)) + listOf("", "")
     }
 
     // Un texto que empieza con = + - @ Excel lo tomaría como fórmula.
@@ -51,13 +51,13 @@ fun csv(libro: Libro): String {
         return "\"$prefijo${texto.replace("\"", "\"\"")}\""
     }
 
-    val salida = StringBuilder(
-        "﻿Fecha;Hora;Movimiento;Detalle;Dónde / a quién;" +
-            "${Cuenta.entries.joinToString(";") { it.etiqueta }};Prestado;Total\r\n",
-    )
-    for ((fecha, columnas) in filas.sortedBy { it.first }) {
+    val encabezado = listOf("Fecha", "Hora", "Movimiento", "Detalle", "Dónde / a quién") +
+        cuentas.map { celda(it.nombre) } + listOf("Prestado", "Total")
+    // El primer carácter (BOM) le avisa a Excel que el archivo está en UTF-8.
+    val salida = StringBuilder("\uFEFF").append(encabezado.joinToString(";")).append("\r\n")
+    for ((fecha, fila) in filas.sortedBy { it.first }) {
         salida.append(completa(fecha.toLocalDate())).append(';').append(hora(fecha)).append(';')
-        salida.append(columnas.joinToString(";") { celda(it) }).append("\r\n")
+        salida.append(fila.joinToString(";") { celda(it) }).append("\r\n")
     }
     return salida.toString()
 }
