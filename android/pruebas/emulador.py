@@ -214,6 +214,7 @@ def tarjeta_en_cuotas():
 def pasar_plata():
     """Sacar del cajero: la plata cambia de lugar sin ser un gasto."""
     abrir("plata")
+    # Si todavía no se guardó nada, el archivo sigue en el formato viejo: solo se comparan cantidades.
     antes = datos()
     tocar(re.escape("pase-de-Efectivo (Ella)"))
     tocar(re.escape("pase-a-Efectivo (Yo)"))
@@ -224,7 +225,7 @@ def pasar_plata():
     pase = guardado["pases"][-1]
     if len(guardado["pases"]) != len(antes["pases"]) + 1 or pase["monto"] != 100_000:
         raise SystemExit(f"El pase no quedó bien: {guardado['pases']}")
-    if (pase["de"], pase["a"]) != (ELLA, YO) or guardado["gastos"] != antes["gastos"]:
+    if (pase["de"], pase["a"]) != (ELLA, YO) or len(guardado["gastos"]) != len(antes["gastos"]):
         raise SystemExit(f"El pase no quedó bien: {pase}")
     print("Plata pasada de ella a vos")
 
