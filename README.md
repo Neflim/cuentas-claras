@@ -1,62 +1,47 @@
-<p align="center">
-  <img src="assets/icon.png" alt="Cuentas Claras" width="120" height="120" />
-</p>
+# Cuentas Claras Individual
 
-<h1 align="center">Cuentas Claras</h1>
+App de Android para anotar tus gastos, tu sueldo y tus deudas. Se anota a mano, funciona sin
+internet, no pide cuenta y los datos quedan en tu teléfono. Android 8 o más nuevo.
 
-<p align="center">
-  Aplicación de escritorio para anotar gastos, sueldo y deudas. Hecha en Rust con GPUI.
-  Los datos quedan en tu PC: no usa internet ni cuentas.
-</p>
-
-> En esta rama está además la **versión para Android** (Kotlin, con widgets): ver
-> [android/README.md](android/README.md).
-
-## Instalar (Windows)
-
-1. Entrá a **Releases** y bajá `cuentas-claras.exe` del release más nuevo.
-2. Guardalo donde quieras (por ejemplo, el Escritorio) y abrilo con doble clic.
-
-No hay instalador. Para actualizar, reemplazá el `.exe` por el nuevo: los datos se conservan.
-
-Como el programa no está firmado, Windows puede mostrar «Windows protegió su PC» la primera vez:
-tocá **Más información** y después **Ejecutar de todas formas**.
+Está en prueba: si la usás, contanos qué te gustó y qué le falta.
 
 ## Qué hace
 
-| Ventana | Para qué |
-|---|---|
-| **Anotar** | Qué compraste, dónde, y cuánto salió de cada bolsillo (de ella, tuyo o prestado). Fecha y hora automáticas, o las que escribas. |
-| **Resumen** | Total por semana (lunes a domingo) y por mes, comparado con el período anterior. |
-| **Plata** | Cargar el sueldo y otros ingresos. «¿Cuadra la plata?» detecta si falta. |
-| **Deudas** | Cuánto debés, a quién, para cuándo, y los pagos parciales. |
-| **Ajustes** | Nombres, exportar a Excel (CSV) y abrir la carpeta de datos. |
+- **Anotar**: qué compraste, dónde, cuándo y de dónde salió la plata: efectivo, banco,
+  billetera virtual o prestada. Una compra puede salir de varios a la vez.
+- **Plata**: cuánto tenés en cada lugar, ingresos, **pasar plata** (sacar del cajero, cargar la
+  billetera) y **contar** para saber si te falta algo.
+- **Deudas**: cuánto debés, a quién y para cuándo. Las compras con plata prestada se agregan solas.
+- **Resumen**: cuánto gastaste por semana y por mes.
+- **Widgets** en la pantalla de inicio.
 
-Los montos se pueden escribir como `10000`, `10.000`, `10mil` o `6.500,50`.
+## Instalar
 
-### Cómo cuenta la plata
+1. Desde el teléfono, entrá a **Releases** de este repositorio y abrí el más nuevo que empiece
+   con `individual-v`.
+2. Bajá `cuentas-claras-individual.apk` y abrilo. Android te va a pedir permiso para instalar apps
+   desde el navegador: aceptalo.
 
-- Una compra con plata prestada suma al gasto **y** crea la deuda.
-- Pagar una deuda baja tu saldo, pero no cuenta como un gasto nuevo.
-- La primera vez que usás «¿Cuadra la plata?», lo que haya queda como saldo inicial.
+Debajo del ícono aparece como **Cuentas Solo**.
 
-## Dónde están los datos
+## Widgets
 
-- Windows: `%APPDATA%\cuentas-claras\datos.json`
-- Linux: `~/.local/share/cuentas-claras/datos.json`
+En **Ajustes** hay un botón para agregar cada uno. También se puede desde la pantalla de inicio:
+mantené apretado un lugar vacío → Widgets → Cuentas Solo.
 
-Antes del primer cambio de cada día se guarda una copia en la carpeta `respaldos`.
+- **Resumen de cuentas**: saldos, gasto de hoy y de la semana, deudas y un botón «+ Anotar gasto».
+- **Anotar gasto**: solo el botón.
 
-## Compilar
+## Tus datos
 
-```sh
-cargo run --release
-```
+Quedan solo en el teléfono: **si desinstalás la app, se borran**. En **Ajustes** podés guardar una
+copia (por ejemplo en Drive), restaurarla y exportar todo a Excel (CSV).
 
-Cada push a `main` compila y publica un release nuevo (`.github/workflows/release.yml`).
+## Cambios
 
-## Créditos
+Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
-- Diseño inspirado en [Download Any](https://github.com/Neflim/download-any).
-- Íconos de [Lucide](https://lucide.dev) (licencia ISC).
-- [GPUI](https://www.gpui.rs/) y [gpui-component](https://github.com/longbridge/gpui-component) (Apache-2.0).
+---
+
+Hecha en Kotlin con Jetpack Compose, con ayuda de Claude. Para el código y la firma del APK, ver
+[android/README.md](android/README.md).

@@ -31,7 +31,7 @@ class Almacen(private val carpeta: File) {
         val libro = try {
             libroDesdeJson(texto)
         } catch (e: Exception) {
-            throw Aviso("Ese archivo no es una copia de Cuentas Claras")
+            throw Aviso("Ese archivo no es una copia de esta app")
         }
         if (archivo.exists()) {
             respaldos.mkdirs()

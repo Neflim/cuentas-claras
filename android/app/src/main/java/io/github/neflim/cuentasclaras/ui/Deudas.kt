@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.Borrable
 import io.github.neflim.cuentasclaras.CuentasViewModel
+import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Deuda
-import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.Urgencia
 import io.github.neflim.cuentasclaras.nucleo.completa
 import io.github.neflim.cuentasclaras.nucleo.corta
@@ -62,8 +62,8 @@ fun PantallaDeudas(vm: CuentasViewModel) {
                     Modifier.fillMaxWidth(),
                 )
                 Nota("¿Sumar la plata a un saldo?")
-                Selector<Persona?>(
-                    listOf(null to "No", Persona.Yo to libro.nombreYo, Persona.Ella to libro.nombreElla),
+                Selector<Cuenta?>(
+                    listOf<Pair<Cuenta?, String>>(null to "No") + Cuenta.entries.map { it to it.corta },
                     f.entroA,
                 ) { f.entroA = it }
                 BotonPrincipal("Anotar deuda", { vm.anotarDeuda() }, Modifier.fillMaxWidth())
@@ -114,13 +114,8 @@ private fun TarjetaDeuda(vm: CuentasViewModel, d: Deuda) {
 
         if (pagando) {
             CampoMonto(vm.pago.monto, { vm.pago.monto = it }, "pago-monto", Modifier.fillMaxWidth(), "¿Cuánto pagaste?")
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Nota("sale de")
-                Selector(Persona.entries.map { it to libro.nombre(it) }, vm.pago.de) { vm.pago.de = it }
-            }
+            Nota("Sale de")
+            Selector(Cuenta.entries.map { it to it.corta }, vm.pago.de) { vm.pago.de = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Boton("Cancelar", { vm.pago.deudaId = null })
                 BotonPrincipal("Confirmar pago", { vm.confirmarPago() }, Modifier.weight(1f))
@@ -146,7 +141,7 @@ private fun TarjetaDeuda(vm: CuentasViewModel, d: Deuda) {
             val que = Borrable(Borrable.Tipo.Pago, p.id)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Nota(
-                    "Pagado ${formatear(p.monto)} · ${corta(p.fecha.toLocalDate())} · ${libro.nombre(p.de)}",
+                    "Pagado ${formatear(p.monto)} · ${corta(p.fecha.toLocalDate())} · ${p.de.corta}",
                     Modifier.weight(1f),
                 )
                 BotonBorrar(vm.aConfirmar == que, { vm.aConfirmar = que }, { vm.borrar(que) })

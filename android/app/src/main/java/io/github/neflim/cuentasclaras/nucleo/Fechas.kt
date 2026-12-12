@@ -16,7 +16,7 @@ private val MESES = listOf(
 
 private fun dos(n: Int) = n.toString().padStart(2, '0')
 
-/** Sin fracciones de segundo, igual que la versión de PC. */
+/** Sin fracciones de segundo, como se guarda en el archivo. */
 fun ahora(): LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
 
 /** `sáb 12/12` */

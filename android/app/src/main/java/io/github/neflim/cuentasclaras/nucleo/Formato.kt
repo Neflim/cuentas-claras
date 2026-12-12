@@ -6,10 +6,14 @@ import java.time.format.DateTimeFormatter
 import org.json.JSONArray
 import org.json.JSONObject
 
-// El archivo de datos. Los nombres de los campos son los mismos que usa la
-// versión de PC, así un datos.json de una se puede abrir en la otra.
+// El archivo de datos: un único JSON.
+
+/** Distingue estos archivos de los de la versión para dos personas. */
+private const val APP = "cuentas-claras-individual"
 
 private val FECHA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+
+private val Cuenta.clave: String get() = name.lowercase()
 
 fun Libro.aJson(): String {
     fun base(id: Long, fecha: LocalDateTime) =
@@ -21,26 +25,24 @@ fun Libro.aJson(): String {
     fun oNulo(valor: Any?): Any = valor ?: JSONObject.NULL
 
     return JSONObject()
+        .put("app", APP)
         .put("version", version)
         .put("ultimo_id", ultimoId)
-        .put("nombre_ella", nombreElla)
-        .put("nombre_yo", nombreYo)
         .put(
             "gastos",
-            lista(gastos) {
-                base(it.id, it.fecha)
-                    .put("detalle", it.detalle)
-                    .put("lugar", it.lugar)
-                    .put("de_ella", it.deElla)
-                    .put("mio", it.mio)
-                    .put("prestado", it.prestado)
+            lista(gastos) { g ->
+                base(g.id, g.fecha)
+                    .put("detalle", g.detalle)
+                    .put("lugar", g.lugar)
+                    .also { o -> Cuenta.entries.forEach { o.put(it.clave, g.de(it)) } }
+                    .put("prestado", g.prestado)
             },
         )
         .put(
             "ingresos",
             lista(ingresos) {
                 base(it.id, it.fecha)
-                    .put("persona", it.persona.name)
+                    .put("cuenta", it.cuenta.name)
                     .put("tipo", it.tipo.name)
                     .put("monto", it.monto)
                     .put("nota", it.nota)
@@ -67,7 +69,13 @@ fun Libro.aJson(): String {
         .put(
             "ajustes",
             lista(ajustes) {
-                base(it.id, it.fecha).put("persona", it.persona.name).put("monto", it.monto)
+                base(it.id, it.fecha).put("cuenta", it.cuenta.name).put("monto", it.monto)
+            },
+        )
+        .put(
+            "pases",
+            lista(pases) {
+                base(it.id, it.fecha).put("de", it.de.name).put("a", it.a.name).put("monto", it.monto)
             },
         )
         .toString(2)
@@ -76,8 +84,8 @@ fun Libro.aJson(): String {
 /** Lanza una excepción si el texto no es un archivo de datos válido. */
 fun libroDesdeJson(texto: String): Libro {
     val raiz = JSONObject(texto)
-    if (!raiz.has("version") || !raiz.has("gastos")) {
-        throw Aviso("Ese archivo no es una copia de Cuentas Claras")
+    if (raiz.optString("app") != APP || !raiz.has("version")) {
+        throw Aviso("Ese archivo no es una copia de esta app")
     }
 
     fun <T> lista(de: JSONObject, clave: String, leer: (JSONObject) -> T): List<T> {
@@ -87,22 +95,21 @@ fun libroDesdeJson(texto: String): Libro {
 
     fun JSONObject.fecha() = LocalDateTime.parse(getString("fecha"))
     fun JSONObject.texto(clave: String) = if (isNull(clave)) null else getString(clave)
-    fun JSONObject.persona(clave: String) = Persona.valueOf(getString(clave))
+    fun JSONObject.cuenta(clave: String) = Cuenta.valueOf(getString(clave))
 
     return Libro(
         version = raiz.getInt("version"),
         ultimoId = raiz.optLong("ultimo_id"),
-        nombreElla = raiz.optString("nombre_ella", "Ella"),
-        nombreYo = raiz.optString("nombre_yo", "Yo"),
-        gastos = lista(raiz, "gastos") {
+        gastos = lista(raiz, "gastos") { g ->
             Gasto(
-                it.getLong("id"), it.fecha(), it.getString("detalle"), it.getString("lugar"),
-                it.getLong("de_ella"), it.getLong("mio"), it.getLong("prestado"),
+                g.getLong("id"), g.fecha(), g.getString("detalle"), g.getString("lugar"),
+                Cuenta.entries.associateWith { g.optLong(it.clave) }.filterValues { it > 0 },
+                g.getLong("prestado"),
             )
         },
         ingresos = lista(raiz, "ingresos") {
             Ingreso(
-                it.getLong("id"), it.fecha(), it.persona("persona"),
+                it.getLong("id"), it.fecha(), it.cuenta("cuenta"),
                 TipoIngreso.valueOf(it.getString("tipo")), it.getLong("monto"), it.getString("nota"),
             )
         },
@@ -115,14 +122,17 @@ fun libroDesdeJson(texto: String): Libro {
                 monto = d.getLong("monto"),
                 vence = d.texto("vence")?.let(LocalDate::parse),
                 gastoId = if (d.isNull("gasto_id")) null else d.getLong("gasto_id"),
-                entroA = d.texto("entro_a")?.let(Persona::valueOf),
+                entroA = d.texto("entro_a")?.let(Cuenta::valueOf),
                 pagos = lista(d, "pagos") {
-                    Pago(it.getLong("id"), it.fecha(), it.getLong("monto"), it.persona("de"))
+                    Pago(it.getLong("id"), it.fecha(), it.getLong("monto"), it.cuenta("de"))
                 },
             )
         },
         ajustes = lista(raiz, "ajustes") {
-            Ajuste(it.getLong("id"), it.fecha(), it.persona("persona"), it.getLong("monto"))
+            Ajuste(it.getLong("id"), it.fecha(), it.cuenta("cuenta"), it.getLong("monto"))
+        },
+        pases = lista(raiz, "pases") {
+            Pase(it.getLong("id"), it.fecha(), it.cuenta("de"), it.cuenta("a"), it.getLong("monto"))
         },
     )
 }

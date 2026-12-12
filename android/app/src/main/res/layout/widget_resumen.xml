@@ -17,25 +17,28 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingEnd="4dp">
 
             <TextView
-                android:id="@+id/nombre_ella"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:text="Ella"
-                android:textColor="#F472B6"
+                android:text="Efectivo"
+                android:textColor="#6EE7A8"
                 android:textSize="11sp" />
 
             <TextView
-                android:id="@+id/saldo_ella"
+                android:id="@+id/saldo_efectivo"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="—"
                 android:textColor="#EDEDED"
-                android:textSize="18sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -43,25 +46,57 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingEnd="4dp">
 
             <TextView
-                android:id="@+id/nombre_yo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:maxLines="1"
-                android:text="Yo"
+                android:text="Banco"
                 android:textColor="#4CB8FF"
                 android:textSize="11sp" />
 
             <TextView
-                android:id="@+id/saldo_yo"
+                android:id="@+id/saldo_banco"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="—"
                 android:textColor="#EDEDED"
-                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="Billetera"
+                android:textColor="#B084F5"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/saldo_billetera"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="#EDEDED"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

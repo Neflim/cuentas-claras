@@ -3,14 +3,15 @@ package io.github.neflim.cuentasclaras
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import io.github.neflim.cuentasclaras.nucleo.Almacen
 import io.github.neflim.cuentasclaras.nucleo.Aviso
+import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.DatosGasto
 import io.github.neflim.cuentasclaras.nucleo.Libro
-import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.TipoIngreso
 import io.github.neflim.cuentasclaras.nucleo.aJson
 import io.github.neflim.cuentasclaras.nucleo.ahora
@@ -28,7 +29,7 @@ enum class Periodo { Semana, Mes }
 
 /** Lo que se puede borrar. Borrar pide un segundo toque de confirmación. */
 data class Borrable(val tipo: Tipo, val id: Long) {
-    enum class Tipo { Gasto, Ingreso, Ajuste, Pago, Deuda }
+    enum class Tipo { Gasto, Ingreso, Ajuste, Pago, Deuda, Pase }
 }
 
 /** Mensaje del último movimiento. `momento` distingue dos iguales seguidos. */
@@ -37,8 +38,10 @@ data class Mensaje(val texto: String, val error: Boolean, val momento: Long = Sy
 class FormGasto {
     var detalle by mutableStateOf("")
     var lugar by mutableStateOf("")
-    var deElla by mutableStateOf("")
-    var mio by mutableStateOf("")
+    /** Lo escrito para cada cuenta. */
+    val montos = mutableStateMapOf<Cuenta, String>()
+    fun monto(cuenta: Cuenta): String = montos[cuenta].orEmpty()
+
     var prestado by mutableStateOf("")
     var acreedor by mutableStateOf("")
     var vence by mutableStateOf<LocalDate?>(null)
@@ -53,8 +56,7 @@ class FormGasto {
     fun limpiar() {
         detalle = ""
         lugar = ""
-        deElla = ""
-        mio = ""
+        montos.clear()
         prestado = ""
         acreedor = ""
         vence = null
@@ -65,7 +67,7 @@ class FormGasto {
 }
 
 class FormIngreso {
-    var persona by mutableStateOf(Persona.Ella)
+    var cuenta by mutableStateOf(Cuenta.Banco)
     var tipo by mutableStateOf(TipoIngreso.Sueldo)
     var monto by mutableStateOf("")
     var nota by mutableStateOf("")
@@ -73,7 +75,7 @@ class FormIngreso {
 }
 
 class FormContar {
-    var persona by mutableStateOf(Persona.Yo)
+    var cuenta by mutableStateOf(Cuenta.Efectivo)
     var contado by mutableStateOf("")
 }
 
@@ -82,14 +84,21 @@ class FormDeuda {
     var motivo by mutableStateOf("")
     var monto by mutableStateOf("")
     var vence by mutableStateOf<LocalDate?>(null)
-    var entroA by mutableStateOf<Persona?>(null)
+    var entroA by mutableStateOf<Cuenta?>(null)
+}
+
+/** Pasar plata de una cuenta a otra. Arranca en el caso más común: el cajero. */
+class FormPase {
+    var de by mutableStateOf(Cuenta.Banco)
+    var a by mutableStateOf(Cuenta.Efectivo)
+    var monto by mutableStateOf("")
 }
 
 class FormPago {
     /** Deuda a la que se le está anotando un pago. */
     var deudaId by mutableStateOf<Long?>(null)
     var monto by mutableStateOf("")
-    var de by mutableStateOf(Persona.Yo)
+    var de by mutableStateOf(Cuenta.Efectivo)
 }
 
 class CuentasViewModel(app: Application) : AndroidViewModel(app) {
@@ -120,6 +129,7 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     val gasto = FormGasto()
     val ingreso = FormIngreso()
     val contar = FormContar()
+    val pase = FormPase()
     val deuda = FormDeuda()
     val pago = FormPago()
 
@@ -185,29 +195,32 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         val anotado = modificar { l ->
             val base = l.gastos.firstOrNull { it.id == editando }?.fecha ?: ahora()
             val prestado = parsearMonto(f.prestado)
+            val salio = Cuenta.entries.associateWith { parsearMonto(f.monto(it)) }
             val datos = DatosGasto(
                 fecha = (f.fecha ?: base.toLocalDate()).atTime(f.hora ?: base.toLocalTime()),
                 detalle = f.detalle,
                 lugar = f.lugar,
-                deElla = parsearMonto(f.deElla),
-                mio = parsearMonto(f.mio),
+                salio = salio,
                 prestado = prestado,
                 acreedor = f.acreedor,
                 vence = if (prestado > 0) f.vence else null,
             )
             val nuevo = l.guardarGasto(editando, datos)
-            val total = formatear(datos.deElla + datos.mio + datos.prestado)
+            val total = formatear(salio.values.sum() + prestado)
             var texto = if (editando != null) "Cambios guardados ($total)" else "Anotado: $total"
             // Solo se avisa si hay plata cargada: sin eso el saldo no dice nada.
-            for (persona in Persona.entries) {
-                val saldo = nuevo.saldo(persona)
-                if (saldo < 0 && nuevo.tienePlataCargada(persona)) {
-                    texto += ". Ojo, saldo en rojo (${nuevo.nombre(persona)}: ${formatear(saldo)})"
-                }
+            for (cuenta in Cuenta.entries) {
+                texto += enRojo(nuevo, cuenta)
             }
             nuevo to texto
         }
         if (anotado) f.limpiar()
+    }
+
+    private fun enRojo(l: Libro, cuenta: Cuenta): String {
+        val saldo = l.saldo(cuenta)
+        if (saldo >= 0 || !l.tienePlataCargada(cuenta)) return ""
+        return ". Ojo, saldo en rojo (${cuenta.etiqueta}: ${formatear(saldo)})"
     }
 
     fun editarGasto(id: Long) {
@@ -215,8 +228,8 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
         val d = libro.deudas.firstOrNull { it.gastoId == id }
         gasto.detalle = g.detalle
         gasto.lugar = g.lugar
-        gasto.deElla = paraEditar(g.deElla)
-        gasto.mio = paraEditar(g.mio)
+        gasto.montos.clear()
+        g.salio.forEach { (cuenta, monto) -> gasto.montos[cuenta] = paraEditar(monto) }
         gasto.prestado = paraEditar(g.prestado)
         gasto.acreedor = d?.acreedor.orEmpty()
         gasto.vence = d?.vence
@@ -239,8 +252,8 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
             val monto = parsearMonto(f.monto)
             val momento = ahora()
             val fecha = (f.fecha ?: momento.toLocalDate()).atTime(momento.toLocalTime())
-            l.agregarIngreso(fecha, f.persona, f.tipo, monto, f.nota) to
-                "Anotado: ${formatear(monto)} (${l.nombre(f.persona)})"
+            l.agregarIngreso(fecha, f.cuenta, f.tipo, monto, f.nota) to
+                "Anotado: ${formatear(monto)} (${f.cuenta.etiqueta})"
         }
         if (anotado) {
             f.monto = ""
@@ -252,8 +265,18 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
     fun contarPlata() {
         val f = contar
         if (f.contado.isBlank()) return error("Escribí cuánta plata hay")
-        val anotado = modificar { l -> l.contarPlata(ahora(), f.persona, parsearMonto(f.contado)) }
+        val anotado = modificar { l -> l.contarPlata(ahora(), f.cuenta, parsearMonto(f.contado)) }
         if (anotado) f.contado = ""
+    }
+
+    fun pasarPlata() {
+        val f = pase
+        val anotado = modificar { l ->
+            val monto = parsearMonto(f.monto)
+            val nuevo = l.pasarPlata(ahora(), f.de, f.a, monto)
+            nuevo to "Pasaste ${formatear(monto)} de ${f.de.etiqueta} a ${f.a.etiqueta}${enRojo(nuevo, f.de)}"
+        }
+        if (anotado) f.monto = ""
     }
 
     // ---- Deudas ----
@@ -303,13 +326,10 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
                 Borrable.Tipo.Ajuste -> l.borrarAjuste(que.id)
                 Borrable.Tipo.Pago -> l.borrarPago(que.id)
                 Borrable.Tipo.Deuda -> l.borrarDeuda(que.id)
+                Borrable.Tipo.Pase -> l.borrarPase(que.id)
             } to "Borrado"
         }
         if (que.tipo == Borrable.Tipo.Gasto && gasto.editando == que.id) gasto.limpiar()
-    }
-
-    fun guardarNombres(ella: String, yo: String) {
-        modificar { l -> l.conNombres(ella, yo) to "Nombres guardados" }
     }
 
     // ---- Archivos ----

@@ -13,8 +13,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-PAQUETE = "io.github.neflim.cuentasclaras"
-ACTIVIDAD = f"{PAQUETE}/.MainActivity"
+PAQUETE = "io.github.neflim.cuentasclaras.individual"
+ACTIVIDAD = f"{PAQUETE}/io.github.neflim.cuentasclaras.MainActivity"
 DATOS = f"/data/data/{PAQUETE}/files/datos.json"
 
 apk, salida = sys.argv[1], pathlib.Path(sys.argv[2])
@@ -91,7 +91,7 @@ def abrir(pantalla, espera=3):
 def datos_de_ejemplo():
     """Los mismos datos que usan las pruebas, con las fechas puestas en hoy."""
     hoy = datetime.date.fromisoformat(shell("date +%F").strip())
-    ejemplo = pathlib.Path(__file__).parent.parent / "app/src/test/resources/datos-de-la-pc.json"
+    ejemplo = pathlib.Path(__file__).parent.parent / "app/src/test/resources/datos-de-ejemplo.json"
     texto = ejemplo.read_text()
     texto = texto.replace("2026-12-12", hoy.isoformat())
     texto = texto.replace("2026-12-15", (hoy + datetime.timedelta(days=3)).isoformat())
@@ -112,24 +112,24 @@ def anotar_un_gasto():
     captura("02-anotar-con-teclado")
     shell("input text Alfajor")
     cerrar_teclado()
-    tocar("monto-yo")
+    tocar("monto-billetera")
     shell("input text 500")
     cerrar_teclado()
     tocar("Anotar gasto")
     captura("03-anotado")
     guardado = json.loads(shell(f"cat {DATOS}"))
     gasto = next((g for g in guardado["gastos"] if g["detalle"] == "Alfajor"), None)
-    if gasto is None or gasto["mio"] != 50000:
+    if gasto is None or gasto["billetera"] != 50000:
         raise SystemExit(f"El gasto no quedó bien guardado: {gasto}")
     print("Gasto anotado y guardado:", gasto)
 
 
 def compra_de_ejemplo():
-    """La compra con plata de ella y prestada, usando el botón «mil»."""
+    """La compra con plata en efectivo y prestada, usando el botón «mil»."""
     abrir("anotar", espera=4)
     shell("input text Maruchan")
     cerrar_teclado()
-    for campo, cifra in (("monto-ella", "10"), ("monto-prestado", "6")):
+    for campo, cifra in (("monto-efectivo", "10"), ("monto-prestado", "6")):
         tocar(campo)
         shell(f"input text {cifra}")
         time.sleep(0.5)
@@ -142,11 +142,45 @@ def compra_de_ejemplo():
     guardado = json.loads(shell(f"cat {DATOS}"))
     gasto = next((g for g in guardado["gastos"] if g["detalle"] == "Maruchan"), None)
     deuda = next((d for d in guardado["deudas"] if d["acreedor"] == "Pedro"), None)
-    if not gasto or (gasto["de_ella"], gasto["prestado"]) != (1_000_000, 600_000):
+    if not gasto or (gasto["efectivo"], gasto["prestado"]) != (1_000_000, 600_000):
         raise SystemExit(f"La compra de ejemplo quedó mal: {gasto}")
     if not deuda or deuda["monto"] != 600_000 or deuda["gasto_id"] != gasto["id"]:
         raise SystemExit(f"La deuda de la compra quedó mal: {deuda}")
     print("Compra con plata prestada anotada, con su deuda")
+
+
+def pasar_plata():
+    """Sacar del cajero: la plata cambia de lugar sin ser un gasto."""
+    abrir("plata")
+    antes = json.loads(shell(f"cat {DATOS}"))
+    tocar("pase-monto")
+    shell("input text 1000")
+    cerrar_teclado()
+    tocar("Pasar")
+    captura("03-pasar-plata")
+    guardado = json.loads(shell(f"cat {DATOS}"))
+    pase = guardado["pases"][-1]
+    if len(guardado["pases"]) != len(antes["pases"]) + 1 or pase["monto"] != 100_000:
+        raise SystemExit(f"El pase no quedó bien: {guardado['pases']}")
+    if (pase["de"], pase["a"]) != ("Banco", "Efectivo") or guardado["gastos"] != antes["gastos"]:
+        raise SystemExit(f"El pase no quedó bien: {pase}")
+    print("Plata pasada de Banco a Efectivo")
+
+
+def exportar_a_excel():
+    abrir("ajustes")
+    tocar(re.escape("Exportar a Excel (CSV)"))
+    tocar("save|guardar")
+    time.sleep(2)
+    nombres = shell("ls /sdcard/Download").split()
+    archivo = next((n for n in nombres if n.startswith("mis-cuentas-") and n.endswith(".csv")), None)
+    if archivo is None:
+        captura("fallo-csv")
+        raise SystemExit(f"No se exportó el CSV: {nombres}")
+    texto = shell(f"cat '/sdcard/Download/{archivo}'")
+    if "Efectivo;Banco;Billetera virtual;Prestado;Total" not in texto or "Nafta" not in texto:
+        raise SystemExit(f"El CSV no tiene lo esperado: {texto[:300]}")
+    print("Exportado para Excel:", archivo)
 
 
 def guardar_una_copia():
@@ -155,7 +189,7 @@ def guardar_una_copia():
     tocar("save|guardar")
     time.sleep(2)
     nombres = shell("ls /sdcard/Download").split()
-    copia = next((n for n in nombres if n.startswith("cuentas-claras-") and n.endswith(".json")), None)
+    copia = next((n for n in nombres if n.startswith("mis-cuentas-") and n.endswith(".json")), None)
     if copia is None:
         captura("fallo-copia")
         raise SystemExit(f"No se guardó la copia: {nombres}")
@@ -223,6 +257,8 @@ try:
         abrir(pantalla)
         captura(f"{numero:02}-{pantalla}")
     copia = guardar_una_copia()
+    exportar_a_excel()
+    pasar_plata()
     anotar_un_gasto()
     compra_de_ejemplo()
     restaurar_la_copia(*copia)

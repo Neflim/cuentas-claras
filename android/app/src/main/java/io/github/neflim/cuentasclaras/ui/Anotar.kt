@@ -33,8 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.Borrable
 import io.github.neflim.cuentasclaras.CuentasViewModel
+import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Gasto
-import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.completa
 import io.github.neflim.cuentasclaras.nucleo.corta
 import io.github.neflim.cuentasclaras.nucleo.formatear
@@ -70,7 +70,7 @@ fun PantallaAnotar(vm: CuentasViewModel) {
         if (f.editando != null) lista.scrollToItem(0)
     }
 
-    val total = listOf(f.deElla, f.mio, f.prestado).sumOf { runCatching { parsearMonto(it) }.getOrDefault(0L) }
+    val total = (Cuenta.entries.map { f.monto(it) } + f.prestado).sumOf { runCatching { parsearMonto(it) }.getOrDefault(0L) }
     val deHoy = libro.gastos.filter { it.fecha.toLocalDate() == vm.hoy }.sortedByDescending { it.fecha }
 
     Pagina(lista) {
@@ -80,19 +80,19 @@ fun PantallaAnotar(vm: CuentasViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for (p in Persona.entries) {
-                    val cargada = libro.tienePlataCargada(p)
-                    val saldo = libro.saldo(p)
+                for (c in Cuenta.entries) {
+                    val cargada = libro.tienePlataCargada(c)
+                    val saldo = libro.saldo(c)
                     val cuanto = if (cargada) formatear(saldo) else "sin cargar"
-                    Chip(colorDe(p), "${libro.nombre(p)}: $cuanto", if (cargada && saldo < 0) Rojo else Texto)
+                    Chip(colorDe(c), "${c.corta}: $cuanto", if (cargada && saldo < 0) Rojo else Texto)
                 }
                 if (libro.deudaTotal > 0) Chip(Ambar, "Debés ${formatear(libro.deudaTotal)}")
             }
         }
-        if (!libro.tienePlataCargada(Persona.Ella)) {
+        if (Cuenta.entries.none { libro.tienePlataCargada(it) }) {
             item {
                 Nota(
-                    "Para ver cuánto les queda, cargá en «Plata» cuánto tienen hoy.",
+                    "Para ver cuánto te queda, cargá en «Plata» cuánto tenés hoy.",
                     Modifier.fillMaxWidth(),
                     centrada = true,
                 )
@@ -114,8 +114,9 @@ fun PantallaAnotar(vm: CuentasViewModel) {
         item {
             Tarjeta {
                 Titulo("¿De dónde salió la plata?")
-                FilaMonto(libro.nombreElla, Rosa, f.deElla, { f.deElla = it }, "monto-ella")
-                FilaMonto(libro.nombreYo, Celeste, f.mio, { f.mio = it }, "monto-yo")
+                for (c in Cuenta.entries) {
+                    FilaMonto(c.corta, colorDe(c), f.monto(c), { f.montos[c] = it }, "monto-${c.name.lowercase()}")
+                }
                 FilaMonto("Prestada", Ambar, f.prestado, { f.prestado = it }, "monto-prestado")
                 if (f.prestado.isNotBlank()) {
                     Campo(
@@ -206,11 +207,8 @@ fun FilaGasto(vm: CuentasViewModel, g: Gasto) {
     val acreedor = libro.deudas.firstOrNull { it.gastoId == g.id }?.acreedor?.let { " ($it)" }.orEmpty()
     val cuando = "${corta(g.fecha.toLocalDate())} ${hora(g.fecha)}" +
         if (g.lugar.isEmpty()) "" else " · ${g.lugar}"
-    val partes = listOf(
-        Triple(g.deElla, Rosa, libro.nombreElla),
-        Triple(g.mio, Celeste, libro.nombreYo),
-        Triple(g.prestado, Ambar, "Prestada$acreedor"),
-    )
+    val partes = Cuenta.entries.map { Triple(g.de(it), colorDe(it), it.corta) } +
+        Triple(g.prestado, Ambar, "Prestada$acreedor")
     val forma = RoundedCornerShape(16.dp)
     val que = Borrable(Borrable.Tipo.Gasto, g.id)
 

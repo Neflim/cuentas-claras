@@ -17,8 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.res.stringResource
 import io.github.neflim.cuentasclaras.CuentasViewModel
+import io.github.neflim.cuentasclaras.R
 import io.github.neflim.cuentasclaras.widget.WidgetAnotar
 import io.github.neflim.cuentasclaras.widget.WidgetResumen
 
@@ -32,8 +33,6 @@ private fun agregarWidget(context: Context, clase: Class<out AppWidgetProvider>)
 @Composable
 fun PantallaAjustes(vm: CuentasViewModel) {
     val context = LocalContext.current
-    var ella by remember(vm.libro.nombreElla) { mutableStateOf(vm.libro.nombreElla) }
-    var yo by remember(vm.libro.nombreYo) { mutableStateOf(vm.libro.nombreYo) }
     var sinAtajo by remember { mutableStateOf(false) }
     var confirmarRestaurar by remember { mutableStateOf(false) }
 
@@ -54,22 +53,6 @@ fun PantallaAjustes(vm: CuentasViewModel) {
     Pagina {
         item {
             Tarjeta {
-                Titulo("Nombres")
-                Nota("Nombre de ella")
-                Campo(
-                    ella, { ella = it }, "Nombre", "nombre-ella", Modifier.fillMaxWidth(),
-                    mayusculas = KeyboardCapitalization.Words,
-                )
-                Nota("Tu nombre")
-                Campo(
-                    yo, { yo = it }, "Tu nombre", "nombre-yo", Modifier.fillMaxWidth(),
-                    mayusculas = KeyboardCapitalization.Words,
-                )
-                BotonPrincipal("Guardar nombres", { vm.guardarNombres(ella, yo) }, Modifier.fillMaxWidth())
-            }
-        }
-        item {
-            Tarjeta {
                 Titulo("Widgets")
                 Nota("Para ver las cuentas y anotar desde la pantalla de inicio.")
                 Boton(
@@ -85,7 +68,7 @@ fun PantallaAjustes(vm: CuentasViewModel) {
                 if (sinAtajo) {
                     Nota(
                         "Tu pantalla de inicio no lo permite desde acá: mantené apretado un lugar vacío, " +
-                            "tocá Widgets y buscá Cuentas Claras.",
+                            "tocá Widgets y buscá ${stringResource(R.string.app_name)}.",
                         color = Ambar,
                     )
                 }
@@ -100,22 +83,22 @@ fun PantallaAjustes(vm: CuentasViewModel) {
                 )
                 Boton(
                     "Guardar una copia",
-                    { guardarCopia.launch("cuentas-claras-${vm.hoy}.json") },
+                    { guardarCopia.launch("mis-cuentas-${vm.hoy}.json") },
                     Modifier.fillMaxWidth(),
                 )
                 Boton("Restaurar una copia", { confirmarRestaurar = true }, Modifier.fillMaxWidth())
                 Boton(
                     "Exportar a Excel (CSV)",
-                    { exportar.launch("cuentas-claras-${vm.hoy}.csv") },
+                    { exportar.launch("mis-cuentas-${vm.hoy}.csv") },
                     Modifier.fillMaxWidth(),
                 )
             }
         }
         item {
             Tarjeta {
-                Titulo("Cuentas Claras")
+                Titulo("Cuentas Claras Individual")
                 Nota("Versión $version")
-                Nota("Hecha en Kotlin con Jetpack Compose. Usa el mismo formato de datos que la versión de PC.")
+                Nota("Todo queda en tu teléfono: no usa internet ni pide cuenta.")
             }
         }
     }
@@ -126,8 +109,7 @@ fun PantallaAjustes(vm: CuentasViewModel) {
             title = { Text("¿Restaurar una copia?") },
             text = {
                 Text(
-                    "Lo que está anotado en este teléfono se reemplaza por lo de la copia. " +
-                        "Sirve también con el datos.json de la versión de PC.",
+                    "Lo que está anotado en este teléfono se reemplaza por lo de la copia.",
                 )
             },
             confirmButton = {

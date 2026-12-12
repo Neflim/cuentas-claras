@@ -11,8 +11,8 @@ import android.widget.RemoteViews
 import io.github.neflim.cuentasclaras.MainActivity
 import io.github.neflim.cuentasclaras.R
 import io.github.neflim.cuentasclaras.nucleo.Almacen
+import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Libro
-import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.Urgencia
 import io.github.neflim.cuentasclaras.nucleo.formatear
 import io.github.neflim.cuentasclaras.nucleo.semana
@@ -47,15 +47,15 @@ private fun vistaResumen(context: Context): RemoteViews {
         return vista
     }
 
-    fun saldo(persona: Persona, nombre: Int, monto: Int) {
-        val cargada = libro.tienePlataCargada(persona)
-        val valor = libro.saldo(persona)
-        vista.setTextViewText(nombre, libro.nombre(persona))
+    fun saldo(cuenta: Cuenta, monto: Int) {
+        val cargada = libro.tienePlataCargada(cuenta)
+        val valor = libro.saldo(cuenta)
         vista.setTextViewText(monto, if (cargada) formatear(valor) else "—")
         vista.setTextColor(monto, Color.parseColor(if (cargada && valor < 0) "#FF8C97" else "#EDEDED"))
     }
-    saldo(Persona.Ella, R.id.nombre_ella, R.id.saldo_ella)
-    saldo(Persona.Yo, R.id.nombre_yo, R.id.saldo_yo)
+    saldo(Cuenta.Efectivo, R.id.saldo_efectivo)
+    saldo(Cuenta.Banco, R.id.saldo_banco)
+    saldo(Cuenta.Billetera, R.id.saldo_billetera)
 
     val hoy = LocalDate.now()
     val (lunes, domingo) = semana(hoy)

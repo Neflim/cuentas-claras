@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.CuentasViewModel
 import io.github.neflim.cuentasclaras.Periodo
+import io.github.neflim.cuentasclaras.nucleo.Cuenta
 import io.github.neflim.cuentasclaras.nucleo.Resumen
 import io.github.neflim.cuentasclaras.nucleo.corta
 import io.github.neflim.cuentasclaras.nucleo.formatear
@@ -82,19 +83,22 @@ fun PantallaResumen(vm: CuentasViewModel) {
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Parte(Rosa, libro.nombreElla, r.deElla, Modifier.weight(1f))
-                Parte(Celeste, libro.nombreYo, r.mio, Modifier.weight(1f))
-                Parte(Ambar, "Prestada", r.prestado, Modifier.weight(1f))
+            val partes = Cuenta.entries.map { Triple(colorDe(it), it.corta, r.porCuenta[it] ?: 0L) } +
+                Triple(Ambar, "Prestada", r.prestado)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (fila in partes.chunked(2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((color, nombre, monto) in fila) {
+                            Parte(color, nombre, monto, Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
         item { Grafico(r, vm.periodo == Periodo.Semana, vm.hoy) }
         item {
             Tarjeta {
-                Nota(
-                    "Entró: ${libro.nombreElla} ${formatear(r.ingresosElla)} · " +
-                        "${libro.nombreYo} ${formatear(r.ingresosYo)}",
-                )
+                Nota("Entró: ${formatear(r.ingresos)}")
                 Nota("Plata perdida: ${formatear(r.perdido)}", color = if (r.perdido > 0) Rojo else Gris)
             }
         }

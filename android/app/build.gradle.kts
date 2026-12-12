@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.neflim.cuentasclaras"
+        applicationId = "io.github.neflim.cuentasclaras.individual"
         minSdk = 26
         targetSdk = 36
         versionCode = compilacion

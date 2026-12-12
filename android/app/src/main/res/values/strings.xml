@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cuentas Claras</string>
+    <!-- Nombre corto: es el que se ve debajo del ícono. -->
+    <string name="app_name">Cuentas Solo</string>
     <string name="widget_resumen">Resumen de cuentas</string>
     <string name="widget_resumen_detalle">Saldos, gastos y deudas, con botón para anotar</string>
     <string name="widget_anotar">Anotar gasto</string>
