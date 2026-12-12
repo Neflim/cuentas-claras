@@ -223,7 +223,7 @@ def pasar_plata():
     captura("12-pasar-plata")
     guardado = datos()
     pase = guardado["pases"][-1]
-    if len(guardado["pases"]) != len(antes["pases"]) + 1 or pase["monto"] != 100_000:
+    if len(guardado["pases"]) != len(antes.get("pases", [])) + 1 or pase["monto"] != 100_000:
         raise SystemExit(f"El pase no quedó bien: {guardado['pases']}")
     if (pase["de"], pase["a"]) != (ELLA, YO) or len(guardado["gastos"]) != len(antes["gastos"]):
         raise SystemExit(f"El pase no quedó bien: {pase}")
