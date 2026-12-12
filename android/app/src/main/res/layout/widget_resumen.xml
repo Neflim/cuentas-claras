@@ -6,7 +6,7 @@
     android:background="@drawable/widget_fondo"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -89,7 +89,7 @@
     <TextView
         android:id="@+id/anotar"
         android:layout_width="match_parent"
-        android:layout_height="34dp"
+        android:layout_height="32dp"
         android:layout_marginTop="6dp"
         android:background="@drawable/widget_boton"
         android:gravity="center"

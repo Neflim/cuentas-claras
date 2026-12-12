@@ -124,6 +124,57 @@ def anotar_un_gasto():
     print("Gasto anotado y guardado:", gasto)
 
 
+def compra_de_ejemplo():
+    """La compra con plata de ella y prestada, usando el botón «mil»."""
+    abrir("anotar", espera=4)
+    shell("input text Maruchan")
+    cerrar_teclado()
+    for campo, cifra in (("monto-ella", "10"), ("monto-prestado", "6")):
+        tocar(campo)
+        shell(f"input text {cifra}")
+        time.sleep(0.5)
+        tocar(f"{campo}-mil")
+        cerrar_teclado()
+    tocar("acreedor")
+    shell("input text Pedro")
+    cerrar_teclado()
+    tocar("Anotar gasto")
+    guardado = json.loads(shell(f"cat {DATOS}"))
+    gasto = next((g for g in guardado["gastos"] if g["detalle"] == "Maruchan"), None)
+    deuda = next((d for d in guardado["deudas"] if d["acreedor"] == "Pedro"), None)
+    if not gasto or (gasto["de_ella"], gasto["prestado"]) != (1_000_000, 600_000):
+        raise SystemExit(f"La compra de ejemplo quedó mal: {gasto}")
+    if not deuda or deuda["monto"] != 600_000 or deuda["gasto_id"] != gasto["id"]:
+        raise SystemExit(f"La deuda de la compra quedó mal: {deuda}")
+    print("Compra con plata prestada anotada, con su deuda")
+
+
+def guardar_una_copia():
+    abrir("ajustes")
+    tocar("Guardar una copia")
+    tocar("save|guardar")
+    time.sleep(2)
+    nombres = shell("ls /sdcard/Download").split()
+    copia = next((n for n in nombres if n.startswith("cuentas-claras-") and n.endswith(".json")), None)
+    if copia is None:
+        captura("fallo-copia")
+        raise SystemExit(f"No se guardó la copia: {nombres}")
+    print("Copia guardada:", copia)
+    return copia, json.loads(shell(f"cat '/sdcard/Download/{copia}'"))
+
+
+def restaurar_la_copia(nombre, contenido):
+    abrir("ajustes")
+    tocar("Restaurar una copia")
+    tocar("Elegir archivo")
+    tocar(re.escape(nombre))
+    time.sleep(2)
+    if json.loads(shell(f"cat {DATOS}")) != contenido:
+        captura("fallo-restaurar")
+        raise SystemExit("Los datos restaurados no son los de la copia")
+    print("Copia restaurada: los datos volvieron a como estaban")
+
+
 def probar_widgets():
     for boton, nombre in (
         ("Agregar widget de resumen", "resumen"),
@@ -171,7 +222,10 @@ try:
     for numero, pantalla in enumerate(("resumen", "plata", "deudas", "ajustes"), start=5):
         abrir(pantalla)
         captura(f"{numero:02}-{pantalla}")
+    copia = guardar_una_copia()
     anotar_un_gasto()
+    compra_de_ejemplo()
+    restaurar_la_copia(*copia)
     probar_widgets()
 finally:
     revisar_caidas()

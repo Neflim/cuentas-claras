@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -174,8 +175,10 @@ fun CampoMonto(
         Text(
             "mil",
             Modifier
+                .testTag("$etiqueta-mil")
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (conMil) Blanco else Color(0xFF222222))
+                .focusProperties { canFocus = false }
                 .clickable(enabled = valor.isNotBlank()) {
                     val sinMil = valor.trim().removeSuffix("mil").trim()
                     alCambiar(if (conMil) sinMil else "$sinMil mil")
