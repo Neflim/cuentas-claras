@@ -83,10 +83,17 @@ jobs:
       - name: Miniaturas
         if: always()
         run: |
-          for f in capturas/*.png; do
-            convert "$f" -resize 360x -quality 65 /tmp/m.jpg
-            echo "IMG $(basename "$f" .png) $(base64 -w0 /tmp/m.jpg)"
-          done
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, io, pathlib
+          from PIL import Image
+          for archivo in sorted(pathlib.Path("capturas").glob("*.png")):
+              imagen = Image.open(archivo).convert("RGB")
+              imagen.thumbnail((360, 800))
+              datos = io.BytesIO()
+              imagen.save(datos, "JPEG", quality=65)
+              print("IMG", archivo.stem, base64.b64encode(datos.getvalue()).decode())
+          PY
 
       - uses: actions/upload-artifact@v4
         if: always()
