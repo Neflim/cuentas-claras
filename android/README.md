@@ -54,7 +54,7 @@ Después, en GitHub: **Settings → Secrets and variables → Actions → New re
 | `ANDROID_KEYSTORE_BASE64` | lo que quedó en el portapapeles |
 | `ANDROID_KEYSTORE_PASSWORD` | la contraseña que elegiste |
 
-Por último, en **Actions → Android → Run workflow** (o con el próximo push) sale un APK firmado.
+Por último, en **Actions**, abrí la última ejecución y tocá **Re-run all jobs** (o esperá al próximo push): sale un APK firmado.
 Guardá el archivo `.jks` y la contraseña fuera del repositorio: si se pierden, hay que desinstalar
 para volver a actualizar.
 
