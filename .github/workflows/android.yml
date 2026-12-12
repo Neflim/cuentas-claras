@@ -1,0 +1,119 @@
+name: Android
+
+on:
+  push:
+    branches: [Android-version]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+# Si llegan varios pushes seguidos, solo se compila el último.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Pruebas y APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clave de firma (si está configurada)
+        env:
+          CLAVE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CLAVE_BASE64" ]; then
+            echo "$CLAVE_BASE64" | base64 --decode > "$RUNNER_TEMP/firma.jks"
+            echo "FIRMA_ARCHIVO=$RUNNER_TEMP/firma.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Pruebas y APK
+        env:
+          FIRMA_CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease
+
+      - name: Preparar el APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/cuentas-claras.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/dist/cuentas-claras.apk
+
+  emulador:
+    name: Probar en un emulador
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 android/pruebas/emulador.py apk/cuentas-claras.apk capturas
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: capturas
+
+  release:
+    name: Publicar
+    needs: [apk, emulador]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: apk
+
+      - name: Publicar el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRMADA: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          VERSION="$(grep -m1 -oP 'versionName = "\K[0-9]+\.[0-9]+\.[0-9]+' android/app/build.gradle.kts)"
+          TAG="android-v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          echo "Bajá cuentas-claras.apk desde el teléfono y abrilo para instalarlo." > notas.md
+          if [ "$FIRMADA" != "true" ]; then
+            echo >> notas.md
+            echo "Firmado con una clave temporal: para pasar a otra versión hay que desinstalar antes. Guardá una copia de tus datos (Ajustes) antes de hacerlo." >> notas.md
+          fi
+          # --latest=false: «el último release» del repo sigue siendo el de Windows.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" apk/cuentas-claras.apk --clobber
+          else
+            gh release create "$TAG" apk/cuentas-claras.apk --target "$GITHUB_SHA" \
+              --title "Cuentas Claras Android $TAG" --notes-file notas.md --latest=false
+          fi

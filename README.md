@@ -9,6 +9,9 @@
   Los datos quedan en tu PC: no usa internet ni cuentas.
 </p>
 
+> En esta rama está además la **versión para Android** (Kotlin, con widgets): ver
+> [android/README.md](android/README.md).
+
 ## Instalar (Windows)
 
 1. Entrá a **Releases** y bajá `cuentas-claras.exe` del release más nuevo.

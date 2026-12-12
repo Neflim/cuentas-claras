@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "ultimo_id": 6,
+  "nombre_ella": "Ella",
+  "nombre_yo": "Yo",
+  "gastos": [
+    {
+      "id": 1,
+      "fecha": "2026-12-12T13:35:15",
+      "detalle": "2 Maruchan, 1 Monster, 2 Aquarius",
+      "lugar": "Kiosco de la esquina",
+      "de_ella": 1000000,
+      "mio": 0,
+      "prestado": 600000
+    }
+  ],
+  "ingresos": [
+    {
+      "id": 3,
+      "fecha": "2026-12-12T13:35:55",
+      "persona": "Ella",
+      "tipo": "Sueldo",
+      "monto": 50000000,
+      "nota": ""
+    },
+    {
+      "id": 4,
+      "fecha": "2026-12-12T13:35:59",
+      "persona": "Yo",
+      "tipo": "SaldoInicial",
+      "monto": 2000000,
+      "nota": ""
+    }
+  ],
+  "deudas": [
+    {
+      "id": 2,
+      "fecha": "2026-12-12T13:35:15",
+      "acreedor": "Juan",
+      "motivo": "2 Maruchan, 1 Monster, 2 Aquarius",
+      "monto": 600000,
+      "vence": "2026-12-15",
+      "gasto_id": 1,
+      "entro_a": null,
+      "pagos": [
+        {
+          "id": 6,
+          "fecha": "2026-12-12T13:36:15",
+          "monto": 200000,
+          "de": "Yo"
+        }
+      ]
+    }
+  ],
+  "ajustes": [
+    {
+      "id": 5,
+      "fecha": "2026-12-12T13:36:00",
+      "persona": "Yo",
+      "monto": -200000
+    }
+  ]
+}
