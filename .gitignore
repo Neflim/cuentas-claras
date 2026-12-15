@@ -1,3 +1,17 @@
 /target
+/pc/target
+/pc/dist
 /dist
+/bajado
 *.log
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/dist/
+android/local.properties
+*.jks
+*.keystore
+__pycache__/

@@ -1,0 +1,167 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "CHANGELOG.md", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+# Si llegan varios pushes seguidos, solo se compila el último.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Pruebas y APKs (pareja e individual)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clave de firma (si está configurada)
+        env:
+          CLAVE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CLAVE_BASE64" ]; then
+            echo "$CLAVE_BASE64" | base64 --decode > "$RUNNER_TEMP/firma.jks"
+            echo "FIRMA_ARCHIVO=$RUNNER_TEMP/firma.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Pruebas unitarias y APKs release
+        env:
+          FIRMA_CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: >
+          ./gradlew
+          testParejaDebugUnitTest
+          testIndividualDebugUnitTest
+          assembleParejaRelease
+          assembleIndividualRelease
+
+      - name: Preparar los APKs
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/pareja/release/app-pareja-release.apk dist/cuentas-claras.apk
+          cp app/build/outputs/apk/individual/release/app-individual-release.apk dist/cuentas-claras-individual.apk
+
+      - name: Con qué clave quedaron firmados
+        run: |
+          HERRAMIENTAS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          for apk in dist/cuentas-claras.apk dist/cuentas-claras-individual.apk; do
+            echo "=== $apk ==="
+            "$HERRAMIENTAS/apksigner" verify --print-certs "$apk" | grep -E 'certificate (DN|SHA-256)'
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: android/dist/*.apk
+          overwrite: true
+
+  emulador:
+    name: Emulador (${{ matrix.variante }})
+    needs: apk
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variante: pareja
+            apk: cuentas-claras.apk
+          - variante: individual
+            apk: cuentas-claras-individual.apk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 android/pruebas/emulador.py ${{ matrix.variante }} apks/${{ matrix.apk }} capturas-${{ matrix.variante }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.variante }}
+          path: capturas-${{ matrix.variante }}
+          overwrite: true
+
+  release:
+    name: Publicar releases Android
+    needs: [apk, emulador]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+
+      - name: Publicar pareja e individual
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRMADA: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          VERSION="$(grep -m1 -oP 'versionName = "\K[0-9]+\.[0-9]+\.[0-9]+' android/app/build.gradle.kts)"
+          CAMBIOS="$(awk '/^## /{n++} n==1' CHANGELOG.md)"
+
+          publicar() {
+            local TAG="$1"
+            local APK="$2"
+            local TITULO="$3"
+            local ARCHIVO="$(basename "$APK")"
+            {
+              echo "Bajá ${ARCHIVO} desde el teléfono y abrilo para instalarlo."
+              if [ "$FIRMADA" != "true" ]; then
+                echo
+                echo "Firmado con una clave temporal: para pasar a otra versión hay que desinstalar antes. Guardá una copia de tus datos (Ajustes) antes de hacerlo."
+              fi
+              if [ -n "$CAMBIOS" ]; then
+                echo
+                echo "$CAMBIOS"
+              fi
+            } > notas.md
+            # --latest=false: «el último release» del repo sigue siendo el de PC.
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$APK" --clobber
+              gh release edit "$TAG" --notes-file notas.md
+            else
+              gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
+                --title "$TITULO" --notes-file notas.md --latest=false
+            fi
+          }
+
+          publicar \
+            "android-v${VERSION}-build.${GITHUB_RUN_NUMBER}" \
+            "apks/cuentas-claras.apk" \
+            "Cuentas Claras Android ${VERSION} (build ${GITHUB_RUN_NUMBER})"
+
+          publicar \
+            "individual-v${VERSION}-build.${GITHUB_RUN_NUMBER}" \
+            "apks/cuentas-claras-individual.apk" \
+            "Cuentas Claras Individual ${VERSION} (build ${GITHUB_RUN_NUMBER})"

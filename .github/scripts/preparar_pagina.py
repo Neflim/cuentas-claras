@@ -42,13 +42,21 @@ def es_de(tag, prefijo):
     return tag.startswith(prefijo)
 
 
+def listar_releases():
+    # --paginate --slurp devuelve una lista de páginas: las aplanamos para no perder
+    # variantes si el repositorio supera los 100 releases.
+    paginas = json.loads(gh("api", "--paginate", "--slurp", f"repos/{REPO}/releases?per_page=100"))
+    return [r for pagina in paginas for r in pagina]
+
+
 def main():
     shutil.rmtree(SALIDA, ignore_errors=True)
     shutil.copytree("pagina", SALIDA)
     DESCARGAS.mkdir()
-    releases = json.loads(gh("api", f"repos/{REPO}/releases?per_page=100"))
+    releases = listar_releases()
 
     versiones = {}
+    faltantes = []
     for clave, (prefijo, original, publicado) in APPS.items():
         rel = next(
             (
@@ -60,6 +68,7 @@ def main():
         )
         if rel is None:
             print(f"No hay release de {clave}", file=sys.stderr)
+            faltantes.append(clave)
             continue
         tag = rel["tag_name"]
         gh("release", "download", tag, "--repo", REPO, "--pattern", original, "--dir", "bajado", "--clobber")
@@ -83,6 +92,9 @@ def main():
             "tamano": tamano,
         }
         print(f"{clave}: {tag} → {publicado} ({tamano / 1048576:.1f} MB)")
+
+    if faltantes:
+        sys.exit(f"Faltan releases publicados para: {', '.join(faltantes)}")
 
     (SALIDA / "versiones.json").write_text(json.dumps(versiones, indent=2))
 

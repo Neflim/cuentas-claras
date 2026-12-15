@@ -1,0 +1,100 @@
+{
+  "app": "cuentas-claras-individual",
+  "version": 1,
+  "ultimo_id": 10,
+  "gastos": [
+    {
+      "id": 6,
+      "fecha": "2026-12-08T18:20:00",
+      "detalle": "Compra de la semana",
+      "lugar": "Supermercado",
+      "efectivo": 0,
+      "banco": 0,
+      "billetera": 3500000,
+      "prestado": 0
+    },
+    {
+      "id": 7,
+      "fecha": "2026-12-10T08:45:00",
+      "detalle": "Nafta",
+      "lugar": "Estación",
+      "efectivo": 0,
+      "banco": 2500000,
+      "billetera": 0,
+      "prestado": 0
+    },
+    {
+      "id": 8,
+      "fecha": "2026-12-12T13:14:00",
+      "detalle": "2 Maruchan, 1 Monster, 2 Aquarius",
+      "lugar": "Kiosco",
+      "efectivo": 1000000,
+      "banco": 0,
+      "billetera": 0,
+      "prestado": 600000
+    }
+  ],
+  "ingresos": [
+    {
+      "id": 1,
+      "fecha": "2026-12-01T09:00:00",
+      "cuenta": "Banco",
+      "tipo": "Sueldo",
+      "monto": 80000000,
+      "nota": ""
+    },
+    {
+      "id": 2,
+      "fecha": "2026-12-01T09:00:00",
+      "cuenta": "Efectivo",
+      "tipo": "SaldoInicial",
+      "monto": 3000000,
+      "nota": ""
+    },
+    {
+      "id": 3,
+      "fecha": "2026-12-01T09:00:00",
+      "cuenta": "Billetera",
+      "tipo": "SaldoInicial",
+      "monto": 2000000,
+      "nota": ""
+    }
+  ],
+  "deudas": [
+    {
+      "id": 9,
+      "fecha": "2026-12-12T13:14:00",
+      "acreedor": "Juan",
+      "motivo": "2 Maruchan, 1 Monster, 2 Aquarius",
+      "monto": 600000,
+      "vence": "2026-12-15",
+      "gasto_id": 8,
+      "entro_a": null,
+      "pagos": [
+        {
+          "id": 10,
+          "fecha": "2026-12-12T20:00:00",
+          "monto": 200000,
+          "de": "Efectivo"
+        }
+      ]
+    }
+  ],
+  "ajustes": [],
+  "pases": [
+    {
+      "id": 4,
+      "fecha": "2026-12-02T10:00:00",
+      "de": "Banco",
+      "a": "Billetera",
+      "monto": 5000000
+    },
+    {
+      "id": 5,
+      "fecha": "2026-12-07T10:00:00",
+      "de": "Banco",
+      "a": "Efectivo",
+      "monto": 4000000
+    }
+  ]
+}

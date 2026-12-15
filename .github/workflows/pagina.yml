@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths: ["pagina/**", ".github/workflows/pagina.yml", ".github/scripts/preparar_pagina.py"]
   workflow_run:
-    workflows: ["Compilar y publicar", "Android", "Android Individual"]
+    workflows: ["Compilar y publicar", "Android"]
     types: [completed]
   workflow_dispatch:
 

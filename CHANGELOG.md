@@ -1,0 +1,54 @@
+# Cambios
+
+Qué cambió en cada versión de Cuentas Claras. Lo más nuevo va arriba.
+
+## 0.2.1 (15/12/2026)
+
+Orden del repositorio, correcciones y optimizaciones en PC y Android.
+
+- **Un solo repositorio y una sola rama (`main`)**: PC (`pc/`), Android para dos y Android Individual (`android/`, con flavors de Gradle) y la página de descarga (`pagina/`) ahora viven juntos.
+- **Correcciones**:
+  - Protección contra desborde aritmético al cargar deudas en cuotas y validación obligatoria de cantidad de cuotas en Android.
+  - Una fila de tarjeta vacía en `$0` ya no interfiere con compras prestadas ni con la validación de cuotas.
+  - Protección contra división por cero y JSON corruptos sin cuentas con saldo; normalización automática de `ultimo_id` al abrir copias.
+  - Consistencia en «¿Cuadra la plata?» cuando una cuenta solo recibió pases, mostrando errores de formato al instante.
+  - Exportación CSV ahora incluye préstamos ingresados a una cuenta (`entro_a`) y refuerza la protección contra fórmulas en Excel.
+  - En Android pareja, los saldos del widget se ajustan automáticamente (`autoSize`) para no cortarse con montos grandes, y las compras prestadas en 1 cuota muestran «Devolver el…».
+  - Al pagar una deuda de tarjeta en versión pareja se preselecciona una cuenta de su dueño; al borrar un gasto o deuda activa se limpia el formulario abierto.
+- **Optimizaciones y mejoras**:
+  - PC: corregida fuga de suscripciones al agregar/editar partes en GPUI, caché de saldos y alertas en `O(1)`, desglose por cuenta en Resumen y botón «Guardar copia (JSON)» en Ajustes.
+  - Android: cálculos derivados cacheados con `remember`, lectura/escritura de copias y CSV fuera del hilo principal con tope de seguridad, `isShrinkResources = true` y exclusión de `respaldos/` del Auto Backup.
+  - Rotación automática de copias diarias en `respaldos/` (se conservan las últimas 60) tanto en PC como en Android.
+  - Página de descarga: botón principal adaptado al sistema operativo, metadatos Open Graph con URL absoluta y paginación en el script de publicación.
+
+## 0.2.0 (12/12/2026)
+
+Cambios pedidos por quienes la probaron.
+
+- **Cuentas con nombre**: agregá las tuyas (Mercado Pago, Ualá, Naranja X, tu banco…) desde
+  «Plata». Lo que ya tenías anotado queda en «Efectivo», «Banco» y «Billetera virtual»; podés
+  cambiarles el nombre.
+- **Tarjeta de crédito**: agregala como cuenta y elegí en cuántas cuotas pagás. La compra cuenta
+  como gasto ese día y las cuotas quedan en Deudas.
+- **Deudas en cuotas**: cuántas son, cuánto vale cada una y en cuál vas. Cada pago avanza una
+  cuota y muestra cuándo vence la próxima.
+- **Centavos**: ahora se pueden escribir con punto (`10.50`), porque muchos teclados no tienen coma.
+- **Montos más claros**: los campos de plata tienen un «$» adelante, y el botón «mil» pasó a ser
+  «000», que agrega tres ceros (10 → 10.000).
+- Una compra que se paga con dos cuentas se anota con «+ Pagué una parte con otra cuenta».
+
+## 0.1.0 (12/12/2026)
+
+Primera versión para probar.
+
+- Anotás cada gasto: qué compraste, dónde, cuándo y de dónde salió la plata.
+- La plata puede estar en efectivo, en el banco o en una billetera virtual, y una compra puede
+  salir de varios a la vez.
+- Lo que pagás con plata prestada queda anotado como deuda, con la fecha para devolverla.
+- «Pasar plata»: sacar del cajero o cargar la billetera sin que cuente como gasto.
+- «¿Cuadra la plata?»: contás lo que tenés y, si falta, queda como plata perdida.
+- Resumen por semana y por mes.
+- Dos widgets para la pantalla de inicio.
+- Copia de seguridad y exportación a Excel.
+- La app va firmada siempre con la misma clave, así las actualizaciones se instalan encima. Si
+  tenías instalada la primera que salió, guardá una copia, desinstalala una vez y restaurala.

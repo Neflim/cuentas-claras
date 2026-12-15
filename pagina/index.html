@@ -6,9 +6,11 @@
   <title>Cuentas Claras — anotá tus gastos, tu sueldo y tus deudas</title>
   <meta name="description" content="App gratis para anotar gastos, sueldo y deudas. Cuentas con nombre (Mercado Pago, Ualá, banco), tarjeta en cuotas y widgets. Para Android y PC.">
   <meta name="theme-color" content="#000000">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cuentas-claras-f2x.pages.dev/">
   <meta property="og:title" content="Cuentas Claras">
   <meta property="og:description" content="Anotá tus gastos, tu sueldo y tus deudas. Sin internet y sin crear cuentas.">
-  <meta property="og:image" content="img/anotar.jpg">
+  <meta property="og:image" content="https://cuentas-claras-f2x.pages.dev/img/anotar.jpg">
   <link rel="icon" href="img/icono.png">
   <style>
     :root {
@@ -170,13 +172,13 @@
           semana y por mes, y te muestra cuándo vence cada cuota. Funciona sin internet y sin crear ninguna cuenta.
         </p>
         <div class="acciones">
-          <a class="boton principal" data-app="individual" href="descargas/cuentas-claras-individual.apk">
+          <a id="cta-principal" class="boton principal" data-app="individual" href="descargas/cuentas-claras-individual.apk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-            Descargar para Android
+            <span id="cta-texto">Descargar para Android</span>
           </a>
           <a class="boton" href="#descargas">Otras versiones</a>
         </div>
-        <div class="version" data-version="individual"></div>
+        <div id="cta-version" class="version" data-version="individual"></div>
       </div>
       <div class="telefonos" aria-hidden="true">
         <div class="tel"><img src="img/plata.jpg" alt=""></div>
@@ -309,7 +311,7 @@
   <footer>
     <div class="ancho">
       <span>Cuentas Claras está en prueba: si la usás, contanos qué te gustó y qué le falta.</span>
-      <span>Hecha por Neflim</span>
+      <span>Hecha por <a href="https://github.com/Neflim/cuentas-claras">Neflim</a></span>
     </div>
   </footer>
 
@@ -322,11 +324,29 @@
       }
 
       var ua = navigator.userAgent;
-      var plataforma = /Android/i.test(ua) ? "android" : /Windows/i.test(ua) ? "windows" : null;
+      var esAndroid = /Android/i.test(ua);
+      var esWindows = /Windows/i.test(ua);
+      var esLinux = !esAndroid && /Linux/i.test(ua);
+      var plataforma = esAndroid ? "android" : esWindows ? "windows" : null;
       if (plataforma) {
         // En el celular se sugiere la individual, que es la más común.
         var tarjeta = document.querySelector('.app[data-plataforma="' + plataforma + '"]');
         if (tarjeta) tarjeta.classList.add("sugerida");
+      }
+
+      var cta = document.getElementById("cta-principal");
+      var ctaTexto = document.getElementById("cta-texto");
+      var ctaVersion = document.getElementById("cta-version");
+      if (esWindows && cta && ctaTexto && ctaVersion) {
+        cta.setAttribute("data-app", "pc");
+        cta.href = "descargas/cuentas-claras-pc.zip";
+        ctaTexto.textContent = "Descargar para Windows";
+        ctaVersion.setAttribute("data-version", "pc");
+      } else if (esLinux && cta && ctaTexto && ctaVersion) {
+        cta.setAttribute("data-app", "linux");
+        cta.href = "descargas/cuentas-claras-linux.tar.gz";
+        ctaTexto.textContent = "Descargar para Linux";
+        ctaVersion.setAttribute("data-version", "linux");
       }
 
       fetch("versiones.json", { cache: "no-store" })

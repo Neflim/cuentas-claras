@@ -3,7 +3,7 @@ name: Compilar y publicar
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "pagina/**", ".github/workflows/pagina.yml", ".github/scripts/**"]
+    paths: ["pc/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
 # Si llegan varios pushes seguidos, solo se compila el último.
@@ -17,10 +17,15 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pc
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pc
 
       - name: Ubicar fxc.exe (shaders de GPUI)
         shell: pwsh
@@ -42,11 +47,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/cuentas-claras.exe
+          path: pc/dist/cuentas-claras.exe
 
   linux:
     runs-on: ubuntu-latest
     container: ubuntu:22.04
+    defaults:
+      run:
+        working-directory: pc
     steps:
       - uses: actions/checkout@v4
 
@@ -66,6 +74,8 @@ jobs:
           echo "${HOME}/.cargo/bin" >> "$GITHUB_PATH"
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pc
       - run: cargo test --locked
       - run: cargo build --release --locked
 
@@ -77,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: dist/cuentas-claras-linux
+          path: pc/dist/cuentas-claras-linux
 
   release:
     needs: [windows, linux]
@@ -95,7 +105,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)"
+          VERSION="$(grep -m1 '^version' pc/Cargo.toml | cut -d '"' -f2)"
           TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
           archivos=(archivos/cuentas-claras.exe archivos/cuentas-claras-linux)
           if gh release view "$TAG" >/dev/null 2>&1; then
