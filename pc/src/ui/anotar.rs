@@ -42,8 +42,8 @@ impl Formulario {
         window: &mut Window,
         cx: &mut Context<CuentasApp>,
     ) -> Self {
-        let mut nueva = |ayuda| entrada(subs, ayuda, CuentasApp::anotar, window, cx);
         let (monto, sub) = entrada_con_sub("0", CuentasApp::anotar, window, cx);
+        let mut nueva = |ayuda| entrada(subs, ayuda, CuentasApp::anotar, window, cx);
         Self {
             detalle: nueva("¿Qué compraste?"),
             lugar: nueva("¿Dónde?"),
