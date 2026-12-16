@@ -56,7 +56,7 @@ fn main() {
                 ..Default::default()
             };
 
-            cx.open_window(options, |window, cx| {
+            cx.open_window(options, move |window, cx| {
                 let vista = cx.new(|cx| ui::CuentasApp::new(recien_actualizada, window, cx));
                 cx.new(|cx| Root::new(vista, window, cx))
             })
