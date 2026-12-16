@@ -3,6 +3,7 @@ package io.github.neflim.cuentasclaras
 /** Configuración de la variante para dos personas. */
 object Variante {
     const val ES_PAREJA = true
+    const val CLAVE_ACTUALIZACION = "pareja"
     const val PREFIJO_ARCHIVO = "cuentas-claras"
     const val TITULO_ACERCA = "Cuentas Claras"
     const val DESCRIPCION_ACERCA =

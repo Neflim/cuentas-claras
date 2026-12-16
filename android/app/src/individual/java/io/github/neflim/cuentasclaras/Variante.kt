@@ -3,6 +3,7 @@ package io.github.neflim.cuentasclaras
 /** Configuración de la variante individual. */
 object Variante {
     const val ES_PAREJA = false
+    const val CLAVE_ACTUALIZACION = "individual"
     const val PREFIJO_ARCHIVO = "mis-cuentas"
     const val TITULO_ACERCA = "Cuentas Claras Individual"
     const val DESCRIPCION_ACERCA = "Todo queda en tu teléfono: no usa internet ni pide cuenta."

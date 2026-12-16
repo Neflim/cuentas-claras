@@ -71,8 +71,10 @@ def main():
             faltantes.append(clave)
             continue
         tag = rel["tag_name"]
+        asset = next(a for a in rel["assets"] if a["name"] == original)
         gh("release", "download", tag, "--repo", REPO, "--pattern", original, "--dir", "bajado", "--clobber")
         bajado = Path("bajado") / original
+        tamano_original = bajado.stat().st_size
         destino = DESCARGAS / publicado
         if publicado.endswith(".zip"):
             with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -89,7 +91,10 @@ def main():
         versiones[clave] = {
             "archivo": f"descargas/{publicado}",
             "version": tag[len(prefijo):].split("-build.")[0],
+            "tag": tag,
             "tamano": tamano,
+            "tamano_original": tamano_original,
+            "url_directa": asset["browser_download_url"],
         }
         print(f"{clave}: {tag} → {publicado} ({tamano / 1048576:.1f} MB)")
 

@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = compilacion
-        versionName = "0.2.1-build.$compilacion"
+        versionName = "0.2.2-build.$compilacion"
     }
 
     flavorDimensions += "variante"

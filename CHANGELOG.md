@@ -2,6 +2,18 @@
 
 Qué cambió en cada versión de Cuentas Claras. Lo más nuevo va arriba.
 
+## 0.2.2 (15/12/2026)
+
+Actualizaciones en 1 clic desde PC y botón de actualización en Android (Pareja e Individual).
+
+- **Auto-actualización en 1 clic en PC (`pc/src/actualizar.rs`, `ui/ajustes.rs`)**:
+  - Nueva tarjeta **«Actualizaciones»** en Ajustes y en Acerca de con botón **«Buscar actualizaciones»** (solo consulta internet al tocarlo, manteniendo el funcionamiento 100% local).
+  - Si hay una versión nueva, el botón **«Actualizar ahora»** descarga el binario oficial desde GitHub Releases (validando origen, tamaño exacto y cabecera `MZ`/`ELF`), reemplaza el ejecutable de forma atómica con rollback ante error y reinicia la app sola en la nueva versión.
+- **Botón de actualización en Android (`Actualizador.kt`, `Ajustes.kt`, `CuentasViewModel.kt`)**:
+  - Tanto la versión para dos (`pareja`) como la individual (`individual`) ahora tienen **«Buscar actualizaciones»** en Ajustes (solo usa internet cuando se toca el botón) y ofrecen descarga directa al `.apk` nuevo de su propia variante.
+- **Metadatos enriquecidos en `versiones.json` (`.github/scripts/preparar_pagina.py`)**:
+  - Suma `tag`, `tamano_original` y `url_directa` para que PC y Android verifiquen y bajen la versión oficial sin límites de la API de GitHub.
+
 ## 0.2.1 (15/12/2026)
 
 Orden del repositorio, correcciones y optimizaciones en PC y Android.

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actualizar;
 mod almacen;
 mod dinero;
 mod exportar;
@@ -23,6 +24,9 @@ fn icono_de_ventana() -> Option<Arc<image::RgbaImage>> {
 }
 
 fn main() {
+    let recien_actualizada = std::env::args().any(|a| a == "--actualizada");
+    actualizar::limpiar_restos(recien_actualizada);
+
     let app = Application::with_platform(gpui_platform::current_platform(false));
 
     app.run(move |cx| {
@@ -53,7 +57,7 @@ fn main() {
             };
 
             cx.open_window(options, |window, cx| {
-                let vista = cx.new(|cx| ui::CuentasApp::new(window, cx));
+                let vista = cx.new(|cx| ui::CuentasApp::new(recien_actualizada, window, cx));
                 cx.new(|cx| Root::new(vista, window, cx))
             })
             .await?;

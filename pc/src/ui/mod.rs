@@ -91,6 +91,16 @@ fn calcular_alerta_de_deudas(libro: &Libro, hoy: NaiveDate) -> Option<u32> {
     pronto.then_some(AMBAR)
 }
 
+#[derive(Debug, Clone)]
+enum EstadoActualizacion {
+    SinRevisar,
+    Buscando,
+    AlDia,
+    Disponible(crate::actualizar::Disponible),
+    Descargando,
+    Error(String),
+}
+
 pub struct CuentasApp {
     libro: Libro,
     cache: Cache,
@@ -102,6 +112,7 @@ pub struct CuentasApp {
     /// Mensaje del último movimiento: `Ok` en verde, `Err` en rojo.
     aviso: Option<Result<String, String>>,
     a_confirmar: Option<Borrable>,
+    actualizacion: EstadoActualizacion,
 
     gasto: anotar::Formulario,
     resumen: resumen::Estado,
@@ -114,7 +125,7 @@ pub struct CuentasApp {
 }
 
 impl CuentasApp {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(recien_actualizada: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (almacen, libro, error_de_inicio) = match Almacen::abrir(Almacen::carpeta_por_defecto())
         {
             Ok((a, l)) => (Some(a), l, String::new()),
@@ -143,8 +154,14 @@ impl CuentasApp {
                 crate::ICONO_PNG.to_vec(),
             )),
             vista: Vista::Anotar,
-            aviso: None,
+            aviso: recien_actualizada.then(|| {
+                Ok(format!(
+                    "Cuentas Claras quedó actualizada a la versión {}",
+                    crate::actualizar::VERSION_ACTUAL
+                ))
+            }),
             a_confirmar: None,
+            actualizacion: EstadoActualizacion::SinRevisar,
             gasto,
             resumen: resumen::Estado::default(),
             plata,
@@ -503,7 +520,7 @@ impl Render for CuentasApp {
             Vista::Plata => self.vista_plata(cx).into_any_element(),
             Vista::Deudas => self.vista_deudas(cx).into_any_element(),
             Vista::Ajustes => self.vista_ajustes(cx).into_any_element(),
-            Vista::Acerca => self.vista_acerca().into_any_element(),
+            Vista::Acerca => self.vista_acerca(cx).into_any_element(),
         };
 
         base.child(self.barra_lateral(cx))

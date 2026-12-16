@@ -4,6 +4,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -128,5 +129,28 @@ class ComunTest {
             listOf("datos-2026-12-03.json", "datos-2026-12-04.json", "datos-2026-12-05.json"),
             restantes,
         )
+    }
+
+    @Test
+    fun detectaVersionMasNuevaParaCadaVariante() {
+        assertTrue(esVersionMasNueva("0.2.2", "0.2.1"))
+        assertTrue(esVersionMasNueva("v0.2.10-build.20", "0.2.2"))
+        assertTrue(!esVersionMasNueva("0.2.2", "0.2.2"))
+        assertTrue(!esVersionMasNueva("0.2.0", "0.2.1"))
+
+        val json = """{
+            "pareja": {"archivo":"descargas/cuentas-claras-para-dos.apk","version":"0.3.0"},
+            "individual": {"archivo":"descargas/cuentas-claras-individual.apk","version":"0.3.0"}
+        }"""
+        assertEquals(
+            ActualizacionDisponible("0.3.0", "$URL_PAGINA/descargas/cuentas-claras-para-dos.apk"),
+            leerActualizacion(json, "pareja", "0.2.2-build.18"),
+        )
+        assertEquals(
+            ActualizacionDisponible("0.3.0", "$URL_PAGINA/descargas/cuentas-claras-individual.apk"),
+            leerActualizacion(json, "individual", "0.2.2-build.18"),
+        )
+        assertNull(leerActualizacion(json, "pareja", "0.3.0"))
+        assertNull(leerActualizacion("roto", "pareja", "0.2.2"))
     }
 }

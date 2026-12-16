@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import io.github.neflim.cuentasclaras.CuentasViewModel
@@ -121,6 +124,29 @@ fun PantallaAjustes(vm: CuentasViewModel) {
                 Titulo(Variante.TITULO_ACERCA)
                 Nota("Versión $version")
                 Nota(Variante.DESCRIPCION_ACERCA)
+                val nueva = vm.actualizacion
+                if (nueva != null) {
+                    Nota("Hay una versión nueva disponible: v${nueva.version}.", color = Verde)
+                    BotonPrincipal(
+                        "Descargar v${nueva.version}",
+                        {
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(nueva.url)))
+                            } catch (_: Exception) {
+                            }
+                        },
+                        Modifier.fillMaxWidth().testTag("descargar-actualizacion"),
+                    )
+                } else {
+                    Boton(
+                        if (vm.buscandoActualizacion) "Buscando actualizaciones…" else "Buscar actualizaciones",
+                        { if (!vm.buscandoActualizacion) vm.buscarActualizaciones() },
+                        Modifier.fillMaxWidth().testTag("buscar-actualizacion"),
+                    )
+                }
+                vm.estadoActualizacion?.let { texto ->
+                    Nota(texto, color = if (vm.errorActualizacion) Rojo else Verde)
+                }
             }
         }
     }

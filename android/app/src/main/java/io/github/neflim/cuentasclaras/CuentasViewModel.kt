@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import io.github.neflim.cuentasclaras.nucleo.ActualizacionDisponible
 import io.github.neflim.cuentasclaras.nucleo.Almacen
 import io.github.neflim.cuentasclaras.nucleo.Aviso
 import io.github.neflim.cuentasclaras.nucleo.DatosGasto
@@ -19,10 +20,12 @@ import io.github.neflim.cuentasclaras.nucleo.TipoCuenta
 import io.github.neflim.cuentasclaras.nucleo.TipoIngreso
 import io.github.neflim.cuentasclaras.nucleo.aJson
 import io.github.neflim.cuentasclaras.nucleo.ahora
+import io.github.neflim.cuentasclaras.nucleo.consultarActualizacion
 import io.github.neflim.cuentasclaras.nucleo.csv
 import io.github.neflim.cuentasclaras.nucleo.formatear
 import io.github.neflim.cuentasclaras.nucleo.paraEditar
 import io.github.neflim.cuentasclaras.nucleo.parsearMonto
+import io.github.neflim.cuentasclaras.nucleo.versionCorta
 import io.github.neflim.cuentasclaras.widget.actualizarWidgets
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -193,6 +196,21 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0 es el período actual, 1 el anterior, y así. */
     var atras by mutableStateOf(0)
+
+    val versionActual: String = try {
+        @Suppress("DEPRECATION")
+        versionCorta(app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "0.0.0")
+    } catch (_: Exception) {
+        "0.0.0"
+    }
+    var actualizacion by mutableStateOf<ActualizacionDisponible?>(null)
+        private set
+    var buscandoActualizacion by mutableStateOf(false)
+        private set
+    var estadoActualizacion by mutableStateOf<String?>(null)
+        private set
+    var errorActualizacion by mutableStateOf(false)
+        private set
 
     val gasto = FormGasto()
     val ingreso = FormIngreso()
@@ -594,6 +612,30 @@ class CuentasViewModel(app: Application) : AndroidViewModel(app) {
                 error("No se pudo restaurar: ${e.message}")
             } finally {
                 archivoEnCurso = false
+            }
+        }
+    }
+
+    /** Revisa si hay una versión más nueva de esta variante (solo al tocar el botón). */
+    fun buscarActualizaciones() {
+        if (buscandoActualizacion) return
+        buscandoActualizacion = true
+        estadoActualizacion = null
+        errorActualizacion = false
+        scope.launch {
+            val resultado = withContext(Dispatchers.IO) {
+                consultarActualizacion(Variante.CLAVE_ACTUALIZACION, versionActual)
+            }
+            buscandoActualizacion = false
+            resultado.onSuccess { nueva ->
+                actualizacion = nueva
+                if (nueva == null) {
+                    estadoActualizacion = "Ya tenés la última versión (v$versionActual)."
+                    errorActualizacion = false
+                }
+            }.onFailure {
+                estadoActualizacion = "No se pudo revisar actualizaciones. Fijate tu conexión."
+                errorActualizacion = true
             }
         }
     }
