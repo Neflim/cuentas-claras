@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -431,9 +434,10 @@ fun <T> Opciones(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (fila in opciones.chunked(columnas)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Con letra grande unos nombres ocupan más renglones: igual quedan todos del mismo alto.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (o in fila) {
-                    BotonOpcion(o, o.valor == elegida, etiqueta, alElegir, Modifier.weight(1f), alto)
+                    BotonOpcion(o, o.valor == elegida, etiqueta, alElegir, Modifier.weight(1f).fillMaxHeight(), alto)
                 }
                 repeat(columnas - fila.size) { Box(Modifier.weight(1f)) }
             }

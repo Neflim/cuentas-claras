@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.lifecycle.ViewModelProvider
 import io.github.neflim.cuentasclaras.nucleo.Almacen
 import io.github.neflim.cuentasclaras.nucleo.DatosGasto
 import io.github.neflim.cuentasclaras.nucleo.Libro
@@ -26,11 +28,13 @@ import io.github.neflim.cuentasclaras.nucleo.Persona
 import io.github.neflim.cuentasclaras.nucleo.TipoCuenta
 import io.github.neflim.cuentasclaras.nucleo.TipoIngreso
 import java.io.File
+import java.lang.reflect.Modifier
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +57,18 @@ class PantallasTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val almacen get() = Almacen(app.filesDir)
     private var escenario: ActivityScenario<MainActivity>? = null
+
+    /** AndroidX recuerda la primera Application: sin esto, cada prueba usaría los datos de la anterior. */
+    @Before
+    fun empezarDeCero() {
+        val fabrica = ViewModelProvider.AndroidViewModelFactory::class.java
+        val recordadas = fabrica.declaredFields.filter { Modifier.isStatic(it.modifiers) && it.type == fabrica }
+        assertTrue("cambió AndroidX: revisar empezarDeCero()", recordadas.isNotEmpty())
+        for (campo in recordadas) {
+            campo.isAccessible = true
+            campo.set(null, null)
+        }
+    }
 
     @After
     fun cerrar() {
@@ -339,7 +355,7 @@ class PantallasTest {
         tocarTexto("Cambiar algo")
         captura("81-corregir")
         tocar("cambiar-monto")
-        repeat(5) { compose.onNodeWithContentDescriptionBorrar().performClick() }
+        repeat(5) { compose.onNodeWithContentDescription("Borrar el último número").performClick() }
         monto("5", "0", "000")
         tocar("guardar")
         val corregido = guardado().gastos.first { it.detalle == "Supermercado" }
@@ -405,6 +421,4 @@ class PantallasTest {
         captura("96-deudas")
     }
 
-    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onNodeWithContentDescriptionBorrar() =
-        onNode(androidx.compose.ui.test.hasContentDescription("Borrar el último número"))
 }

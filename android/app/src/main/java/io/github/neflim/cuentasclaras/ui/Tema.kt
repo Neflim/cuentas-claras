@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import io.github.neflim.cuentasclaras.R
 import io.github.neflim.cuentasclaras.nucleo.Persona
 
@@ -151,7 +152,7 @@ val Rubik = FontFamily(
     Font(R.font.rubik_negra, FontWeight.Bold),
 )
 
-private fun TextStyle.rubik() = copy(fontFamily = Rubik)
+private fun TextStyle.rubik() = copy(fontFamily = Rubik, letterSpacing = 0.sp)
 
 private val Letra = Typography().run {
     copy(
