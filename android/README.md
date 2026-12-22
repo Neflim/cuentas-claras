@@ -50,4 +50,6 @@ Android solo actualiza una app si la versión nueva está firmada con la misma c
 ./gradlew assembleParejaRelease assembleIndividualRelease
 ```
 
-Cada push a `main` que toque `android/` corre las pruebas unitarias, compila ambos APKs, los prueba en paralelo en emuladores y publica ambos releases (`.github/workflows/android.yml`).
+Cada push a `main` que toque `android/` corre las pruebas unitarias y de pantallas, compila ambos APKs y publica ambos releases (`.github/workflows/android.yml`). Después de publicar, los mismos APKs se prueban en emuladores (`.github/workflows/emulador.yml`).
+
+Para cambios grandes, con `[completa]` en el mensaje del último commit del push no se publica nada hasta que pasen también las pruebas en los emuladores (unos 10 minutos más).

@@ -1,0 +1,75 @@
+name: Emulador
+
+# Usa la app como una persona, en un celular virtual, con los APKs ya compilados.
+# Normalmente corre después de publicar: si falla, GitHub avisa por mail y se
+# arregla en la versión siguiente. Con «[completa]» lo llama android.yml y
+# frena la publicación si falla.
+on:
+  workflow_run:
+    workflows: ["Android"]
+    types: [completed]
+    branches: [main]
+  workflow_call:
+    inputs:
+      compilacion:
+        type: string
+        required: false
+  workflow_dispatch:
+    inputs:
+      compilacion:
+        description: Número (id) de la corrida de «Android» que tiene los APKs
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  emulador:
+    name: Emulador (${{ matrix.variante }})
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      !contains(github.event.workflow_run.head_commit.message, '[completa]'))
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variante: pareja
+            apk: cuentas-claras.apk
+          - variante: individual
+            apk: cuentas-claras-individual.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+          run-id: ${{ inputs.compilacion || github.event.workflow_run.id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 android/pruebas/emulador.py ${{ matrix.variante }} apks/${{ matrix.apk }} capturas-${{ matrix.variante }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-${{ matrix.variante }}
+          path: capturas-${{ matrix.variante }}
+          overwrite: true

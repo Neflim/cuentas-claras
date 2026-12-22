@@ -1,10 +1,18 @@
 name: Android
 
+# Compila, corre las pruebas rápidas y publica (unos 5 minutos).
+# Para cambios grandes, con «[completa]» en el mensaje del commit no publica
+# hasta que la app pase también las pruebas en el emulador.
 on:
   push:
     branches: [main]
     paths: ["android/**", "CHANGELOG.md", ".github/workflows/android.yml"]
   workflow_dispatch:
+    inputs:
+      completa:
+        description: Probar en el emulador antes de publicar
+        type: boolean
+        default: true
 
 # Si llegan varios pushes seguidos, solo se compila el último.
 concurrency:
@@ -68,50 +76,23 @@ jobs:
           path: android/dist/*.apk
           overwrite: true
 
+  # Solo si se pide: tarda unos 10 minutos más. Si no, corre después de publicar
+  # (ver emulador.yml).
   emulador:
-    name: Emulador (${{ matrix.variante }})
+    name: Emulador
     needs: apk
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - variante: pareja
-            apk: cuentas-claras.apk
-          - variante: individual
-            apk: cuentas-claras-individual.apk
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: apks
-          path: apks
-
-      - name: Habilitar KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          script: python3 android/pruebas/emulador.py ${{ matrix.variante }} apks/${{ matrix.apk }} capturas-${{ matrix.variante }}
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: capturas-${{ matrix.variante }}
-          path: capturas-${{ matrix.variante }}
-          overwrite: true
+    if: inputs.completa || contains(github.event.head_commit.message, '[completa]')
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/emulador.yml
 
   release:
     name: Publicar releases Android
     needs: [apk, emulador]
+    if: >-
+      !cancelled() && needs.apk.result == 'success' &&
+      (needs.emulador.result == 'success' || needs.emulador.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write
