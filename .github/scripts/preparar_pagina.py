@@ -4,8 +4,7 @@ Copia «pagina», le suma la versión más nueva de cada app (bajada de los
 releases de este repositorio) y escribe versiones.json, que la página lee
 para mostrar el número de versión y el tamaño.
 
-Cloudflare Pages no acepta archivos de más de 25 MiB, así que los de PC
-van comprimidos.
+Cloudflare Pages no acepta archivos de más de 25 MiB.
 """
 
 import json
@@ -13,8 +12,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tarfile
-import zipfile
 from pathlib import Path
 
 REPO = os.environ["GITHUB_REPOSITORY"]
@@ -26,8 +23,6 @@ LIMITE = 25 * 1024 * 1024
 APPS = {
     "individual": ("individual-v", "cuentas-claras-individual.apk", "cuentas-claras-individual.apk"),
     "pareja": ("android-v", "cuentas-claras.apk", "cuentas-claras-para-dos.apk"),
-    "pc": ("v", "cuentas-claras.exe", "cuentas-claras-pc.zip"),
-    "linux": ("v", "cuentas-claras-linux", "cuentas-claras-linux.tar.gz"),
 }
 
 
@@ -36,9 +31,6 @@ def gh(*args):
 
 
 def es_de(tag, prefijo):
-    if prefijo == "v":
-        # Los de PC son v0.2.0-build.3; los de Android empiezan con otra palabra.
-        return tag[:1] == "v" and tag[1:2].isdigit()
     return tag.startswith(prefijo)
 
 
@@ -76,15 +68,7 @@ def main():
         bajado = Path("bajado") / original
         tamano_original = bajado.stat().st_size
         destino = DESCARGAS / publicado
-        if publicado.endswith(".zip"):
-            with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-                z.write(bajado, original)
-        elif publicado.endswith(".tar.gz"):
-            bajado.chmod(0o755)
-            with tarfile.open(destino, "w:gz") as t:
-                t.add(bajado, "cuentas-claras")
-        else:
-            shutil.copy(bajado, destino)
+        shutil.copy(bajado, destino)
         tamano = destino.stat().st_size
         if tamano > LIMITE:
             sys.exit(f"{publicado} pesa {tamano} bytes: Cloudflare Pages acepta hasta 25 MiB")

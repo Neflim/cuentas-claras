@@ -1,6 +1,3 @@
-/target
-/pc/target
-/pc/dist
 /dist
 /bajado
 *.log

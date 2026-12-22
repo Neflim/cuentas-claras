@@ -1,8 +1,8 @@
 name: Página de descarga
 
 # Publica la página en Cloudflare Pages, con la versión más nueva de cada app
-# adentro. Se actualiza sola cada vez que termina bien una compilación de PC,
-# de Android o de la individual, y cuando cambia la página.
+# adentro. Se actualiza sola cada vez que termina bien una compilación
+# de Android, y cuando cambia la página.
 #
 # Necesita dos secretos del repositorio: CLOUDFLARE_API_TOKEN (un token con
 # permiso «Cloudflare Pages: Edit») y CLOUDFLARE_ACCOUNT_ID. Sin ellos no
@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths: ["pagina/**", ".github/workflows/pagina.yml", ".github/scripts/preparar_pagina.py"]
   workflow_run:
-    workflows: ["Compilar y publicar", "Android"]
+    workflows: ["Android"]
     types: [completed]
   workflow_dispatch:
 

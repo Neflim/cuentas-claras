@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="pc/assets/icon.png" alt="Cuentas Claras" width="120" height="120" />
+  <img src="pagina/img/icono.png" alt="Cuentas Claras" width="120" height="120" />
 </p>
 
 <h1 align="center">Cuentas Claras</h1>
 
 <p align="center">
   App gratis para anotar gastos, sueldo, cuentas y deudas. Funciona sin internet y sin crear cuentas:
-  todos los datos quedan en tu dispositivo. Disponible para <strong>Android (Individual y Para dos)</strong> y <strong>PC (Windows / Linux)</strong>.
+  todos los datos quedan en tu dispositivo. Para <strong>Android</strong>, en versión <strong>Individual</strong> y <strong>Para dos</strong>.
 </p>
 
 <p align="center">
@@ -19,11 +19,8 @@
 |---|---|---|---|
 | **Cuentas Claras Individual** (`Cuentas Solo`) | Android 8+ | Una sola persona | [`android/`](android/) (`individual` flavor) |
 | **Cuentas Claras para dos** | Android 8+ | Parejas (cada uno con sus cuentas) | [`android/`](android/) (`pareja` flavor) |
-| **Cuentas Claras PC** | Windows y Linux | Parejas (mismo formato `datos.json` que Android para dos) | [`pc/`](pc/) |
 
 ## Qué hace
-
-En Android (la versión de PC conserva sus pantallas de siempre):
 
 | Pantalla | Para qué |
 |---|---|
@@ -38,32 +35,19 @@ Los montos se pueden escribir como `10000`, `10.000`, `10mil`, `10k`, `6.500,50`
 
 ## Dónde quedan los datos
 
-- **Android:** en la carpeta privada de la app (podés guardar y restaurar copias desde **Ajustes**).
-- **Windows:** `%APPDATA%\cuentas-claras\datos.json`
-- **Linux:** `~/.local/share/cuentas-claras/datos.json`
+En la carpeta privada de la app, solo en tu teléfono. Podés guardar y recuperar copias desde **Más**.
 
 Antes del primer cambio de cada día se guarda automáticamente una copia en `respaldos/` (se conservan las últimas 60).
 
 ## Estructura del repositorio
 
 ```text
-├── pc/        # App de escritorio en Rust + GPUI
 ├── android/   # App Android en Kotlin + Jetpack Compose (flavors: pareja e individual)
 ├── pagina/    # Página de descarga publicada en Cloudflare Pages
 └── .github/   # Workflows de compilación, pruebas en emulador y publicación
 ```
 
 ## Compilar
-
-### PC (Rust)
-
-```sh
-cd pc
-cargo test
-cargo run --release
-```
-
-### Android (Gradle)
 
 ```sh
 cd android
@@ -78,4 +62,3 @@ Para detalles de firma de APKs y emulador, ver [`android/README.md`](android/REA
 - Diseño inspirado en [Download Any](https://github.com/Neflim/download-any).
 - Íconos de [Lucide](https://lucide.dev) (licencia ISC).
 - Tipografía [Rubik](https://github.com/googlefonts/rubik) ([licencia OFL](android/licencias/Rubik-OFL.txt)).
-- [GPUI](https://www.gpui.rs/) y [gpui-component](https://github.com/longbridge/gpui-component) (Apache-2.0).

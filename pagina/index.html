@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cuentas Claras — anotá tus gastos, tu sueldo y tus deudas</title>
-  <meta name="description" content="App gratis para anotar gastos, sueldo y deudas. Cuentas con nombre (Mercado Pago, Ualá, banco), tarjeta en cuotas y widgets. Para Android y PC.">
-  <meta name="theme-color" content="#000000">
+  <meta name="description" content="App gratis para anotar gastos, sueldo y deudas. Cuentas con nombre (Mercado Pago, Ualá, banco), tarjeta en cuotas y widgets. Para Android.">
+  <meta name="theme-color" content="#0e1b22">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://cuentas-claras-f2x.pages.dev/">
   <meta property="og:title" content="Cuentas Claras">
@@ -14,12 +14,12 @@
   <link rel="icon" href="img/icono.png">
   <style>
     :root {
-      --fondo: #000;
-      --panel: #0f0f0f;
-      --borde: #232323;
-      --texto: #ededed;
-      --gris: #9a9a9a;
-      --verde: #6ee7a8;
+      --fondo: #0e1b22;
+      --panel: #17282f;
+      --borde: #2a414a;
+      --texto: #eaf4f4;
+      --gris: #9db5bb;
+      --verde: #8fe0cf;
       --celeste: #4cb8ff;
       --violeta: #b084f5;
       --rosa: #f472b6;
@@ -56,25 +56,25 @@
     .etiqueta i { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }
     h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.04; letter-spacing: -0.03em; margin: 18px 0 16px; font-weight: 750; }
     h1 span { color: var(--gris); }
-    .bajada { color: #c4c4c4; font-size: 18px; max-width: 34em; margin: 0 0 28px; }
+    .bajada { color: #c4dad9; font-size: 18px; max-width: 34em; margin: 0 0 28px; }
     .acciones { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
     .boton {
       display: inline-flex; align-items: center; justify-content: center; gap: 10px;
       padding: 15px 22px; border-radius: 999px; font-weight: 650; font-size: 16px; text-decoration: none;
-      border: 1px solid var(--borde); background: #161616; color: var(--texto); cursor: pointer;
+      border: 1px solid var(--borde); background: #1e343c; color: var(--texto); cursor: pointer;
       transition: transform .12s ease, background .12s ease;
     }
-    .boton:hover { background: #222; }
+    .boton:hover { background: #26424c; }
     .boton:active { transform: scale(.98); }
-    .boton.principal { background: #f2f2f2; color: #0a0a0a; border-color: #f2f2f2; }
-    .boton.principal:hover { background: #fff; }
+    .boton.principal { background: var(--verde); color: #0e1b22; border-color: var(--verde); }
+    .boton.principal:hover { background: #a9ebdd; }
     .boton svg { width: 20px; height: 20px; flex: none; }
     .version { color: var(--gris); font-size: 13px; margin-top: 12px; min-height: 1.5em; }
 
-    .telefonos { position: relative; height: 560px; }
+    .telefonos { position: relative; height: 610px; }
     .tel {
-      position: absolute; width: 250px; border-radius: 30px; border: 6px solid #1a1a1a;
-      overflow: hidden; background: #000; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px #2a2a2a;
+      position: absolute; width: 250px; border-radius: 30px; border: 6px solid #0a1318;
+      overflow: hidden; background: var(--fondo); box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px #2a2a2a;
     }
     .tel:nth-child(1) { left: 0; top: 40px; transform: rotate(-5deg); }
     .tel:nth-child(2) { left: 50%; top: 0; transform: translateX(-50%); z-index: 2; }
@@ -89,7 +89,7 @@
     .funcion { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 22px; }
     .funcion b { display: flex; align-items: center; gap: 10px; font-size: 17px; margin-bottom: 6px; }
     .funcion b i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-    .funcion p { margin: 0; color: #b5b5b5; font-size: 15px; }
+    .funcion p { margin: 0; color: #b4c9cc; font-size: 15px; }
 
     .galeria { display: flex; gap: 16px; overflow-x: auto; padding: 6px 2px 18px; scroll-snap-type: x mandatory; }
     .galeria figure { margin: 0; flex: none; width: 230px; scroll-snap-align: start; }
@@ -97,19 +97,19 @@
     .galeria figcaption { color: var(--gris); font-size: 14px; margin-top: 10px; text-align: center; }
 
     /* Descargas */
-    .descargas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .descargas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
     .app {
       position: relative; display: flex; flex-direction: column; gap: 14px;
       background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 24px;
     }
-    .app.sugerida { border-color: #4a4a4a; background: #141414; }
+    .app.sugerida { border-color: var(--verde); }
     .app .chip {
       align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--gris);
       border: 1px solid var(--borde); border-radius: 999px; padding: 4px 10px;
     }
     .app .chip i { width: 7px; height: 7px; border-radius: 50%; }
     .app h3 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
-    .app p { margin: 0; color: #b5b5b5; font-size: 15px; flex: 1; }
+    .app p { margin: 0; color: #b4c9cc; font-size: 15px; flex: 1; }
     .app .boton { width: 100%; }
     .app .meta { color: var(--gris); font-size: 13px; text-align: center; min-height: 1.5em; }
     .app .meta a { color: var(--gris); }
@@ -119,17 +119,17 @@
     }
     .app.sugerida .para-vos { display: block; }
 
-    .pasos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .pasos { max-width: 720px; }
     .pasos > div { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 24px; }
     .pasos h3 { margin: 0 0 12px; font-size: 18px; }
-    .pasos ol { margin: 0; padding-left: 20px; color: #c4c4c4; }
+    .pasos ol { margin: 0; padding-left: 20px; color: #c4dad9; }
     .pasos li { margin-bottom: 8px; }
     .pasos li::marker { color: var(--gris); }
 
     .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: center; }
-    .datos img { border-radius: 22px; border: 1px solid var(--borde); max-width: 420px; }
+    .datos img { border-radius: 22px; border: 1px solid var(--borde); max-width: 280px; margin: 0 auto; }
     .datos ul { margin: 0; padding: 0; list-style: none; }
-    .datos li { padding: 14px 0; border-bottom: 1px solid var(--borde); color: #c4c4c4; }
+    .datos li { padding: 14px 0; border-bottom: 1px solid var(--borde); color: #c4dad9; }
     .datos li b { color: var(--texto); }
 
     footer { margin-top: 70px; padding: 30px 0 50px; border-top: 1px solid var(--borde); color: var(--gris); font-size: 14px; }
@@ -137,14 +137,14 @@
 
     @media (max-width: 900px) {
       .portada { grid-template-columns: 1fr; gap: 10px; padding-top: 10px; }
-      .telefonos { height: 440px; max-width: 460px; width: 100%; margin: 10px auto 0; }
+      .telefonos { height: 480px; max-width: 460px; width: 100%; margin: 10px auto 0; }
       .tel { width: 190px; border-width: 5px; border-radius: 24px; }
       .funciones, .descargas { grid-template-columns: 1fr; }
-      .pasos, .datos { grid-template-columns: 1fr; }
+      .datos { grid-template-columns: 1fr; }
       header nav a:not(:last-child) { display: none; }
     }
     @media (max-width: 420px) {
-      .telefonos { height: 360px; }
+      .telefonos { height: 390px; }
       .tel { width: 150px; }
       .boton { width: 100%; }
     }
@@ -205,7 +205,7 @@
             <p>Lo que te prestaron, a quién y para cuándo. Las compras con plata prestada se anotan solas.</p>
           </div>
           <div class="funcion">
-            <b><i style="background:var(--verde)"></i>¿Cuadra la plata?</b>
+            <b><i style="background:var(--verde)"></i>¿Falta plata?</b>
             <p>Contás lo que tenés y, si falta algo, queda anotado como plata perdida.</p>
           </div>
           <div class="funcion">
@@ -223,12 +223,13 @@
     <section>
       <div class="ancho">
         <h2>Así se ve</h2>
-        <p class="sub">Fondo negro, letras grandes y lo justo en cada pantalla.</p>
+        <p class="sub">Letra grande y lo justo en cada pantalla. Clara u oscura, como tengas el celular.</p>
         <div class="galeria">
-          <figure><img src="img/anotar.jpg" alt="Pantalla para anotar un gasto" loading="lazy"><figcaption>Anotar un gasto</figcaption></figure>
-          <figure><img src="img/tarjeta.jpg" alt="Compra con tarjeta en 3 cuotas" loading="lazy"><figcaption>Con tarjeta, en cuotas</figcaption></figure>
-          <figure><img src="img/plata.jpg" alt="Cuánta plata hay en cada cuenta" loading="lazy"><figcaption>Tus cuentas</figcaption></figure>
-          <figure><img src="img/deudas.jpg" alt="Lista de deudas con cuotas" loading="lazy"><figcaption>Deudas y cuotas</figcaption></figure>
+          <figure><img src="img/cuanto.jpg" alt="Teclado grande para poner cuánto gastaste" loading="lazy"><figcaption>1. Ponés cuánto</figcaption></figure>
+          <figure><img src="img/anotar.jpg" alt="Elegir en qué gastaste y con qué pagaste" loading="lazy"><figcaption>2. En qué y con qué</figcaption></figure>
+          <figure><img src="img/plata.jpg" alt="Cuánta plata hay en cada cuenta" loading="lazy"><figcaption>Dónde está tu plata</figcaption></figure>
+          <figure><img src="img/gastos.jpg" alt="Gastos de la semana día por día" loading="lazy"><figcaption>En qué se te fue</figcaption></figure>
+          <figure><img src="img/deudas.jpg" alt="Lista de deudas con cuotas" loading="lazy"><figcaption>Lo que debés</figcaption></figure>
         </div>
       </div>
     </section>
@@ -254,14 +255,6 @@
             <a class="boton" data-app="pareja" href="descargas/cuentas-claras-para-dos.apk">Descargar APK</a>
             <div class="meta" data-version="pareja"></div>
           </div>
-          <div class="app" data-plataforma="windows">
-            <span class="para-vos">Para tu compu</span>
-            <span class="chip"><i style="background:var(--celeste)"></i>Windows · para dos</span>
-            <h3>Cuentas Claras para PC</h3>
-            <p>La versión para dos en la computadora. Usa el mismo formato de datos que la del celular para dos.</p>
-            <a class="boton" data-app="pc" href="descargas/cuentas-claras-pc.zip">Descargar para Windows</a>
-            <div class="meta"><span data-version="pc"></span> · <a data-app="linux" href="descargas/cuentas-claras-linux.tar.gz">Linux</a></div>
-          </div>
         </div>
       </div>
     </section>
@@ -280,14 +273,6 @@
               <li>Tocá <b>Instalar</b>. Si aparece un aviso de Google Play Protect, elegí <b>Instalar de todas formas</b>.</li>
             </ol>
           </div>
-          <div>
-            <h3>En la PC (Windows 10 u 11)</h3>
-            <ol>
-              <li>Tocá <b>Descargar para Windows</b>.</li>
-              <li>Abrí el .zip y pasá <b>cuentas-claras.exe</b> adonde quieras (por ejemplo, al Escritorio). No hace falta instalar nada: se usa directo.</li>
-              <li>Si Windows muestra «Windows protegió su PC», tocá <b>Más información</b> y después <b>Ejecutar de todas formas</b>. Aparece porque la app es nueva y no está firmada por una empresa.</li>
-            </ol>
-          </div>
         </div>
       </div>
     </section>
@@ -298,12 +283,12 @@
           <h2>Tus datos son tuyos</h2>
           <ul>
             <li><b>Quedan en tu teléfono.</b> La app no usa internet y no te pide mail ni contraseña.</li>
-            <li><b>Copia de seguridad.</b> Desde Ajustes guardás una copia (por ejemplo en Drive) y la restaurás cuando quieras.</li>
+            <li><b>Copia de seguridad.</b> Desde «Más» guardás una copia (por ejemplo en Drive) y la restaurás cuando quieras.</li>
             <li><b>Exportá a Excel.</b> Todos tus movimientos en una planilla.</li>
             <li><b>Ojo:</b> si desinstalás la app sin guardar una copia, lo anotado se borra.</li>
           </ul>
         </div>
-        <img src="img/widget.jpg" alt="Widget de Cuentas Claras en la pantalla de inicio" loading="lazy">
+        <img src="img/mas.jpg" alt="Pantalla «Más», donde se guarda una copia de los datos" loading="lazy">
       </div>
     </section>
   </main>
@@ -325,28 +310,10 @@
 
       var ua = navigator.userAgent;
       var esAndroid = /Android/i.test(ua);
-      var esWindows = /Windows/i.test(ua);
-      var esLinux = !esAndroid && /Linux/i.test(ua);
-      var plataforma = esAndroid ? "android" : esWindows ? "windows" : null;
-      if (plataforma) {
+      if (esAndroid) {
         // En el celular se sugiere la individual, que es la más común.
-        var tarjeta = document.querySelector('.app[data-plataforma="' + plataforma + '"]');
+        var tarjeta = document.querySelector('.app[data-plataforma="android"]');
         if (tarjeta) tarjeta.classList.add("sugerida");
-      }
-
-      var cta = document.getElementById("cta-principal");
-      var ctaTexto = document.getElementById("cta-texto");
-      var ctaVersion = document.getElementById("cta-version");
-      if (esWindows && cta && ctaTexto && ctaVersion) {
-        cta.setAttribute("data-app", "pc");
-        cta.href = "descargas/cuentas-claras-pc.zip";
-        ctaTexto.textContent = "Descargar para Windows";
-        ctaVersion.setAttribute("data-version", "pc");
-      } else if (esLinux && cta && ctaTexto && ctaVersion) {
-        cta.setAttribute("data-app", "linux");
-        cta.href = "descargas/cuentas-claras-linux.tar.gz";
-        ctaTexto.textContent = "Descargar para Linux";
-        ctaVersion.setAttribute("data-version", "linux");
       }
 
       fetch("versiones.json", { cache: "no-store" })
