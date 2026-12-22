@@ -8,18 +8,31 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import io.github.neflim.cuentasclaras.ui.App
 import io.github.neflim.cuentasclaras.ui.Tema
+import io.github.neflim.cuentasclaras.ui.esOscura
 
 class MainActivity : ComponentActivity() {
     private val vm: CuentasViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val barras = SystemBarStyle.dark(Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
+        enableEdgeToEdge()
         if (savedInstanceState == null) atender(intent)
-        setContent { Tema { App(vm) } }
+        setContent {
+            val oscuro = vm.apariencia.esOscura()
+            // Los íconos de la barra de estado se tienen que leer sobre el fondo elegido.
+            LaunchedEffect(oscuro) {
+                val barras = if (oscuro) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barras, navigationBarStyle = barras)
+            }
+            Tema(oscuro) { App(vm) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

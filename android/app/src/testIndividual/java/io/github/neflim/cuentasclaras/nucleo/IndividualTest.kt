@@ -267,6 +267,21 @@ class IndividualTest {
     }
 
     @Test
+    fun unaCuentaConSoloElSaldoInicialSePuedeBorrar() {
+        var l = libro().agregarIngreso(hora(1), MP, TipoIngreso.SaldoInicial, 5_000)
+        assertTrue(l.sePuedeBorrar(MP))
+        val sin = l.borrarCuenta(MP)
+        assertEquals(null, sin.cuenta(MP))
+        assertTrue(sin.ingresos.isEmpty())
+        // Con un gasto ya no: se perdería.
+        l = l.guardarGasto(null, compra().copy(salio = mapOf(MP to 1_000L), prestado = 0))
+        assertTrue(!l.sePuedeBorrar(MP))
+        assertThrows(Aviso::class.java) { l.borrarCuenta(MP) }
+        // Y la única con plata, tampoco.
+        assertTrue(!Libro().sePuedeBorrar(1))
+    }
+
+    @Test
     fun exportaElGastoConSusPartes() {
         val fecha = LocalDateTime.of(2026, 12, 12, 13, 14)
         val l = libro()

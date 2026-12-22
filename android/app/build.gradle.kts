@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = compilacion
-        versionName = "0.2.2-build.$compilacion"
+        versionName = "0.3.0-build.$compilacion"
     }
 
     flavorDimensions += "variante"
@@ -44,6 +44,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Se instala al lado de la app de verdad, sin tocarla ni a sus datos.
+            applicationIdSuffix = ".prueba"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

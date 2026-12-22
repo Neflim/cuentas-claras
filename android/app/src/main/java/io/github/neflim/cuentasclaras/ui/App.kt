@@ -4,26 +4,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -38,6 +35,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -51,49 +51,42 @@ import io.github.neflim.cuentasclaras.nucleo.vencimiento
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
-/** El esqueleto de cada pantalla: una columna que se desplaza. */
-@Composable
-fun Pagina(estado: LazyListState = rememberLazyListState(), contenido: LazyListScope.() -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = estado,
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        content = contenido,
-    )
-}
-
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun App(vm: CuentasViewModel) {
-    BackHandler(enabled = vm.pantalla != Pantalla.Anotar || vm.gasto.editando != null) {
-        if (vm.gasto.editando != null) vm.cancelarEdicion()
-        vm.ir(Pantalla.Anotar)
-    }
+    val enSeccion = vm.pantalla <= Pantalla.Ajustes
+    BackHandler(enabled = vm.errorDeCarga == null && !vm.primeraVez && vm.pantalla != Pantalla.Inicio) { vm.volver() }
 
     Surface(
         Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-        color = Fondo,
-        contentColor = Texto,
+        color = paleta.fondo,
+        contentColor = paleta.texto,
     ) {
+        val error = vm.errorDeCarga
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                val error = vm.errorDeCarga
-                if (error != null) {
-                    SinDatos(vm, error)
-                } else {
-                    when (vm.pantalla) {
-                        Pantalla.Anotar -> PantallaAnotar(vm)
+                when {
+                    error != null -> SinDatos(vm, error)
+                    vm.primeraVez -> PantallaPrimera(vm)
+                    else -> when (vm.pantalla) {
+                        Pantalla.Inicio -> PantallaInicio(vm)
                         Pantalla.Resumen -> PantallaResumen(vm)
-                        Pantalla.Plata -> PantallaPlata(vm)
                         Pantalla.Deudas -> PantallaDeudas(vm)
                         Pantalla.Ajustes -> PantallaAjustes(vm)
+                        Pantalla.Monto -> PantallaMonto(vm)
+                        Pantalla.Detalle -> PantallaDetalle(vm)
+                        Pantalla.Cuenta -> PantallaCuenta(vm)
+                        Pantalla.Contar -> PantallaContar(vm)
+                        Pantalla.Movimiento -> PantallaMovimiento(vm)
                     }
                 }
-                Aviso(vm, Modifier.align(Alignment.BottomCenter))
+                // En las pantallas de adentro los errores van arriba del botón (QueFalta).
+                if (!vm.primeraVez && (enSeccion || vm.mensaje?.error == false)) {
+                    Aviso(vm, Modifier.align(Alignment.BottomCenter))
+                }
             }
             // Con el teclado abierto la barra solo quitaría lugar.
-            if (vm.errorDeCarga == null && !WindowInsets.isImeVisible) Barra(vm)
+            if (error == null && !vm.primeraVez && enSeccion && !WindowInsets.isImeVisible) Barra(vm)
         }
     }
 }
@@ -105,94 +98,106 @@ private fun SinDatos(vm: CuentasViewModel, error: String) {
     }
     Column(
         Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
-        Titulo("No se pudieron abrir tus datos")
-        Nota(error, color = Rojo, centrada = true)
-        Boton("Restaurar una copia", { elegir.launch(arrayOf("*/*")) })
+        Encabezado("No se pudieron abrir tus datos")
+        Parrafo(error)
+        BotonPrincipal("Recuperar una copia", { elegir.launch(arrayOf("*/*")) })
     }
 }
 
+/** Lo que acaba de pasar, con la opción de volver atrás. */
 @Composable
 private fun Aviso(vm: CuentasViewModel, modifier: Modifier) {
     val mensaje = vm.mensaje ?: return
     LaunchedEffect(mensaje) {
-        delay(if (mensaje.error) 6000 else 3500)
-        vm.mensaje = null
+        delay(if (mensaje.error || mensaje.seDeshace) 8000 else 4000)
+        if (vm.mensaje == mensaje) vm.mensaje = null
     }
-    val forma = RoundedCornerShape(14.dp)
-    Text(
-        mensaje.texto,
+    Row(
         modifier
-            .padding(12.dp)
+            .padding(14.dp)
             .fillMaxWidth()
-            .clip(forma)
-            .background(if (mensaje.error) Color(0xFF241013) else Color(0xFF0E1F16))
-            .border(1.dp, if (mensaje.error) Color(0xFF5C2028) else Color(0xFF1D4D34), forma)
-            .clickable { vm.mensaje = null }
+            .clip(RoundedCornerShape(18.dp))
+            .background(paleta.aviso)
+            .clickable(onClickLabel = "Cerrar") { vm.mensaje = null }
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .testTag("aviso")
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        color = if (mensaje.error) Rojo else Verde,
-        fontSize = 13.sp,
-    )
-}
-
-/** Punto de alerta en «Deudas»: rojo si hay vencidas, ámbar si vencen pronto. */
-private fun alertaDeDeudas(libro: Libro, hoy: LocalDate): Color? {
-    var pronto = false
-    for (d in libro.deudas) {
-        if (d.restante <= 0L) continue
-        val vence = d.proximoVence ?: continue
-        when (vencimiento(vence, hoy).second) {
-            Urgencia.Vencida -> return Rojo
-            Urgencia.Pronto -> pronto = true
-            Urgencia.Tranqui -> {}
+            .heightIn(min = 60.dp)
+            .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(mensaje.texto, Modifier.weight(1f), color = paleta.sobreAviso, fontSize = 16.sp, lineHeight = 21.sp)
+        if (mensaje.seDeshace) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { vm.deshacer() }
+                    .testTag("deshacer")
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Deshacer", color = paleta.accionAviso, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
-    return if (pronto) Ambar else null
+}
+
+/** Si hay deudas vencidas (`true`) o que vencen pronto, para marcarlas en la barra. */
+private fun hayDeudaUrgente(libro: Libro, hoy: LocalDate): Boolean = libro.deudas.any { d ->
+    val vence = d.proximoVence
+    d.restante > 0L && vence != null && vencimiento(vence, hoy).second != Urgencia.Tranqui
 }
 
 @Composable
 private fun Barra(vm: CuentasViewModel) {
-    val alertaDeudas = remember(vm.libro, vm.hoy) { alertaDeDeudas(vm.libro, vm.hoy) }
-    Row(
-        Modifier.fillMaxWidth().background(Color(0xFF141414)).padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val items: List<Triple<Pantalla, ImageVector, String>> = listOf(
-            Triple(Pantalla.Anotar, Iconos.Mas, "Anotar"),
-            Triple(Pantalla.Resumen, Iconos.Barras, "Resumen"),
-            Triple(Pantalla.Plata, Iconos.Billetera, "Plata"),
-            Triple(Pantalla.Deudas, Iconos.Calendario, "Deudas"),
-            Triple(Pantalla.Ajustes, Iconos.Ajustes, "Ajustes"),
-        )
-        for ((destino, icono, nombre) in items) {
-            val activo = vm.pantalla == destino
-            val alerta = if (destino == Pantalla.Deudas) alertaDeudas else null
-            Box(
+    val urgente = remember(vm.libro, vm.hoy) { hayDeudaUrgente(vm.libro, vm.hoy) }
+    val secciones: List<Triple<Pantalla, ImageVector, String>> = listOf(
+        Triple(Pantalla.Inicio, Iconos.Casa, "Inicio"),
+        Triple(Pantalla.Resumen, Iconos.Columnas, segun("Mis gastos", "Gastos")),
+        Triple(Pantalla.Deudas, Iconos.Calendario, segun("Lo que debo", "Deudas")),
+        Triple(Pantalla.Ajustes, Iconos.Menu, "Más"),
+    )
+    Row(Modifier.fillMaxWidth().background(paleta.panel).padding(horizontal = 6.dp, vertical = 6.dp)) {
+        for ((destino, icono, nombre) in secciones) {
+            val activa = vm.pantalla == destino
+            Column(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (activo) Blanco else Color.Transparent)
-                    .clickable { vm.ir(destino) }
+                    .clip(RoundedCornerShape(16.dp))
+                    .selectable(selected = activa, role = Role.Tab) { vm.ir(destino) }
                     .testTag("ir-${destino.name}")
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center,
+                    .heightIn(min = 60.dp)
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(icono, null, Modifier.size(20.dp), tint = if (activo) Negro else Color(0xFFB0B0B0))
-                    Text(
-                        nombre,
-                        color = if (activo) Negro else Gris,
-                        fontSize = 11.sp,
-                        fontWeight = if (activo) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(if (activa) paleta.cabecera else Color.Transparent)
+                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                ) {
+                    Icon(icono, null, Modifier.size(24.dp), tint = if (activa) paleta.sobreCabecera else paleta.texto)
+                    if (destino == Pantalla.Deudas && urgente) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 6.dp)
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(paleta.alerta),
+                        )
+                    }
                 }
-                if (alerta != null) {
-                    Box(Modifier.align(Alignment.TopCenter).offset(x = 14.dp)) { Punto(alerta) }
-                }
+                Text(
+                    nombre,
+                    fontSize = 14.sp,
+                    fontWeight = if (activa) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                )
             }
         }
     }

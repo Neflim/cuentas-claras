@@ -14,7 +14,7 @@ internal fun llenarSaldosResumen(vista: RemoteViews, libro: Libro, saldos: Map<L
     } else {
         val total = cargadas.sumOf { saldos[it.id] ?: 0L }
         vista.setTextViewText(R.id.total, "Tenés ${formatear(total)}")
-        vista.setTextColor(R.id.total, Color.parseColor(if (total < 0) "#FF8C97" else "#EDEDED"))
+        vista.setTextColor(R.id.total, Color.parseColor(if (total < 0) "#FF9DB5" else "#EAF4F4"))
         vista.setTextViewText(
             R.id.cuentas,
             cargadas.joinToString(" · ") { "${it.nombre} ${formatear(saldos[it.id] ?: 0L)}" },

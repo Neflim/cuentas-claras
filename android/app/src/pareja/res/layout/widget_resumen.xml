@@ -25,7 +25,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="Ella"
-                android:textColor="#F472B6"
+                android:textColor="#CDB8F0"
                 android:textSize="11sp" />
 
             <TextView
@@ -38,7 +38,7 @@
                 android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="—"
-                android:textColor="#EDEDED"
+                android:textColor="#EAF4F4"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -54,7 +54,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="Yo"
-                android:textColor="#4CB8FF"
+                android:textColor="#A9D0F5"
                 android:textSize="11sp" />
 
             <TextView
@@ -67,7 +67,7 @@
                 android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="—"
-                android:textColor="#EDEDED"
+                android:textColor="#EAF4F4"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -79,7 +79,7 @@
         android:layout_marginTop="4dp"
         android:maxLines="1"
         android:text="Hoy $0 · Semana $0"
-        android:textColor="#B8B8B8"
+        android:textColor="#C4DAD9"
         android:textSize="12sp" />
 
     <TextView
@@ -89,7 +89,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Sin deudas"
-        android:textColor="#8A8A8A"
+        android:textColor="#9DB5BB"
         android:textSize="12sp" />
 
     <TextView
@@ -100,7 +100,7 @@
         android:background="@drawable/widget_boton"
         android:gravity="center"
         android:text="+ Anotar gasto"
-        android:textColor="#0A0A0A"
+        android:textColor="#0E1B22"
         android:textSize="13sp"
         android:textStyle="bold" />
 </LinearLayout>

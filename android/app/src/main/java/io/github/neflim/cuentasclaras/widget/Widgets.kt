@@ -57,16 +57,16 @@ private fun vistaResumen(context: Context): RemoteViews {
     )
 
     var texto = "Sin deudas"
-    var color = "#8A8A8A"
+    var color = "#9DB5BB"
     if (libro.deudaTotal > 0) {
         val verbo = if (Variante.ES_PAREJA) "Deben" else "Debés"
         texto = "$verbo ${formatear(libro.deudaTotal)}"
-        color = "#F5B942"
+        color = "#EAF4F4"
         val proxima = libro.deudasPendientes().firstOrNull()?.proximoVence
         if (proxima != null) {
             val (cuando, urgencia) = vencimiento(proxima, hoy)
             texto += " · $cuando"
-            if (urgencia == Urgencia.Vencida) color = "#FF8C97"
+            if (urgencia == Urgencia.Vencida) color = "#FF9DB5"
         }
     }
     vista.setTextViewText(R.id.deuda, texto)

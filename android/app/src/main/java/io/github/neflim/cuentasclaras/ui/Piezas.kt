@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,294 +36,431 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.neflim.cuentasclaras.nucleo.formatear
-import io.github.neflim.cuentasclaras.nucleo.parsearMonto
+import io.github.neflim.cuentasclaras.CuentasViewModel
+import io.github.neflim.cuentasclaras.Variante
+import io.github.neflim.cuentasclaras.nucleo.Persona
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
+// Las piezas con las que se arman todas las pantallas. Reglas: nada de menos de
+// 14 sp, todo lo que se toca mide 48 dp o más, y ningún ícono va sin su texto.
+
+/** El texto para una persona o para dos, según la versión. */
+fun segun(uno: String, dos: String) = if (Variante.ES_PAREJA) dos else uno
+
+// ---- Textos ----
+
+/** El título grande de una pantalla. */
 @Composable
-fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) {
-    val forma = RoundedCornerShape(16.dp)
-    Column(
-        modifier
+fun Encabezado(texto: String, modifier: Modifier = Modifier, tamano: Int = 30, color: Color = Color.Unspecified) {
+    Text(
+        texto,
+        modifier.semantics { heading() },
+        color = color,
+        fontSize = tamano.sp,
+        lineHeight = (tamano * 1.15f).sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.4).sp,
+    )
+}
+
+/** El título de una parte de la pantalla. */
+@Composable
+fun Titulo(texto: String, modifier: Modifier = Modifier) {
+    Text(texto, modifier.semantics { heading() }, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+fun Parrafo(texto: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, centrado: Boolean = false) {
+    Text(
+        texto,
+        modifier,
+        color = color,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        textAlign = if (centrado) TextAlign.Center else null,
+    )
+}
+
+/** Una aclaración, en el color suave. */
+@Composable
+fun Nota(texto: String, modifier: Modifier = Modifier, color: Color = paleta.suave) {
+    Text(texto, modifier, color = color, fontSize = 15.sp, lineHeight = 20.sp)
+}
+
+/** Una aclaración importante, en su propio recuadro. */
+@Composable
+fun Recuadro(texto: String) {
+    Text(
+        texto,
+        Modifier
             .fillMaxWidth()
-            .clip(forma)
-            .background(Panel)
-            .border(1.dp, Color(0xFF222222), forma)
-            .padding(14.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(paleta.nota)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+    )
+}
+
+/** El nombre de una persona sobre su color. */
+@Composable
+fun EtiquetaPersona(persona: Persona, nombre: String) {
+    Text(
+        nombre,
+        Modifier
+            .clip(CircleShape)
+            .background(paleta.de(persona))
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+// ---- Estructura ----
+
+/** Una pantalla de adentro: lo que se desplaza, y abajo el botón que siempre se ve. */
+@Composable
+fun Hoja(pie: @Composable ColumnScope.() -> Unit, contenido: LazyListScope.() -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 24.dp, top = 6.dp, end = 24.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+            content = contenido,
+        )
+        Pie(pie)
+    }
+}
+
+@Composable
+fun Pie(contenido: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = contenido,
     )
 }
 
+/** Un título con lo suyo abajo. */
 @Composable
-fun Titulo(texto: String, modifier: Modifier = Modifier, color: Color = Texto) {
-    Text(texto, modifier, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-fun Nota(texto: String, modifier: Modifier = Modifier, color: Color = Gris, centrada: Boolean = false) {
-    Text(
-        texto,
-        modifier,
-        color = color,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        textAlign = if (centrada) TextAlign.Center else null,
-    )
-}
-
-@Composable
-fun Punto(color: Color) {
-    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-}
-
-/** Píldora con un puntito de color: `● Ella $40.000`. */
-@Composable
-fun Chip(color: Color, texto: String, colorTexto: Color = Texto) {
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(Color(0xFF141414))
-            .border(1.dp, Borde, CircleShape)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Punto(color)
-        Text(texto, color = colorTexto, fontSize = 12.sp)
+fun Seccion(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Titulo(titulo)
+        contenido()
     }
 }
 
 @Composable
-fun Campo(
-    valor: String,
-    alCambiar: (String) -> Unit,
-    ayuda: String,
-    etiqueta: String,
-    modifier: Modifier = Modifier,
-    numerico: Boolean = false,
-    mayusculas: KeyboardCapitalization = KeyboardCapitalization.Sentences,
-    alTerminar: (() -> Unit)? = null,
-    icono: ImageVector? = null,
-    destacado: Boolean = false,
-    alInicio: (@Composable () -> Unit)? = null,
-    alFinal: (@Composable () -> Unit)? = null,
-) {
-    val foco = LocalFocusManager.current
-    val forma = RoundedCornerShape(12.dp)
-    BasicTextField(
-        value = valor,
-        onValueChange = alCambiar,
-        modifier = modifier.testTag(etiqueta),
-        singleLine = true,
-        textStyle = TextStyle(color = Texto, fontSize = 16.sp),
-        cursorBrush = SolidColor(Texto),
-        keyboardOptions = KeyboardOptions(
-            capitalization = if (numerico) KeyboardCapitalization.None else mayusculas,
-            keyboardType = if (numerico) KeyboardType.Decimal else KeyboardType.Text,
-            imeAction = if (alTerminar != null) ImeAction.Done else ImeAction.Next,
-        ),
-        keyboardActions = KeyboardActions(
-            onDone = {
-                foco.clearFocus()
-                alTerminar?.invoke()
-            },
-        ),
-        decorationBox = { interior ->
-            Row(
-                Modifier
-                    .clip(forma)
-                    .background(Color(0xFF090909))
-                    .border(1.dp, if (destacado) Color(0xFFB8B8B8) else Color(0xFF2C2C2C), forma)
-                    .padding(horizontal = 12.dp, vertical = if (destacado) 13.dp else 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (icono != null) Icon(icono, null, Modifier.size(17.dp), tint = Gris)
-                alInicio?.invoke()
-                Box(Modifier.weight(1f)) {
-                    if (valor.isEmpty()) Text(ayuda, color = Color(0xFF666666), fontSize = 16.sp, maxLines = 1)
-                    interior()
-                }
-                alFinal?.invoke()
-            }
-        },
+fun Panel(modifier: Modifier = Modifier, espacio: Dp = 0.dp, contenido: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(paleta.panel)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(espacio),
+        content = contenido,
     )
 }
 
-/**
- * Campo de plata: con «$» adelante para que quede claro qué se escribe, y un
- * botón «000» que agrega tres ceros (10 → 10000), porque casi todo se paga en miles.
- */
+/** Lo que impide seguir, justo arriba del botón. */
 @Composable
-fun CampoMonto(
-    valor: String,
-    alCambiar: (String) -> Unit,
-    etiqueta: String,
-    modifier: Modifier = Modifier,
-    ayuda: String = "0",
-    alTerminar: (() -> Unit)? = null,
-) {
-    // Solo con cifras sueltas: «10,5» + 000 no tendría sentido.
-    val sePuede = valor.isNotBlank() && valor.trim().all { it in '0'..'9' }
-    Campo(
-        valor, alCambiar, ayuda, etiqueta, modifier, numerico = true, alTerminar = alTerminar,
-        alInicio = { Text("$", color = Gris, fontSize = 16.sp) },
+fun QueFalta(vm: CuentasViewModel) {
+    val m = vm.mensaje ?: return
+    if (m.error) Parrafo(m.texto, Modifier.testTag("aviso"), color = paleta.alerta)
+}
+
+// ---- Botones ----
+
+@Composable
+fun Volver(alTocar: () -> Unit, texto: String = "Volver") {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = alTocar)
+            .testTag("volver")
+            .heightIn(min = 48.dp)
+            .padding(end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Iconos.Anterior, null, Modifier.size(24.dp))
+        Text(texto, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+fun BotonPrincipal(texto: String, alTocar: () -> Unit, modifier: Modifier = Modifier, activo: Boolean = true) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (activo) paleta.boton else paleta.vacio)
+            .clickable(enabled = activo, role = Role.Button, onClick = alTocar)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            "000",
-            Modifier
-                .testTag("$etiqueta-000")
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (sePuede) Color(0xFF2E2E2E) else Color(0xFF161616))
-                .focusProperties { canFocus = false }
-                .clickable(enabled = sePuede) { alCambiar(valor.trim() + "000") }
-                .padding(horizontal = 9.dp, vertical = 4.dp),
-            color = if (sePuede) Texto else Color(0xFF555555),
-            fontSize = 13.sp,
+            texto,
+            color = if (activo) paleta.sobreBoton else paleta.texto,
+            fontSize = 19.sp,
             fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
         )
     }
 }
 
-/** Una opción de [Opciones]: el valor, lo que se lee y, si tiene, su color. */
-data class Opcion<T>(val valor: T, val nombre: String, val color: Color? = null)
-
-/**
- * Pastillas para elegir una opción. A diferencia de [Selector], bajan de
- * renglón si no entran: sirve para listas que crecen, como las cuentas.
- */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> Opciones(
-    opciones: List<Opcion<T>>,
-    elegida: T,
-    etiqueta: String,
-    alElegir: (T) -> Unit,
+fun Boton(
+    texto: String,
+    alTocar: () -> Unit,
+    modifier: Modifier = Modifier,
+    icono: ImageVector? = null,
+    color: Color = paleta.texto,
+    borde: Color = paleta.campo,
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (o in opciones) {
-            val activa = o.valor == elegida
-            Row(
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (activa) Blanco else Color(0xFF191919))
-                    .border(1.dp, if (activa) Blanco else Borde, CircleShape)
-                    .clickable { alElegir(o.valor) }
-                    .testTag("$etiqueta-${o.nombre}")
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (o.color != null) Punto(o.color)
-                Text(o.nombre, color = if (activa) Negro else Color(0xFFCFCFCF), fontSize = 13.sp, maxLines = 1)
-            }
-        }
-    }
-}
-
-/** Vista previa de un monto a medio escribir: `10 mil` → `= $10.000`. */
-@Composable
-fun VistaPrevia(texto: String, modifier: Modifier = Modifier) {
-    if (texto.isBlank()) return
-    val centavos = runCatching { parsearMonto(texto) }.getOrNull()
-    if (centavos != null) {
-        Nota("= ${formatear(centavos)}", modifier)
-    } else {
-        Nota("monto no válido", modifier, color = Rojo)
-    }
-}
-
-@Composable
-fun BotonPrincipal(texto: String, alTocar: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
+    val forma = RoundedCornerShape(18.dp)
+    Row(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Blanco)
-            .clickable(onClick = alTocar)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(texto, color = Negro, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-fun Boton(texto: String, alTocar: () -> Unit, modifier: Modifier = Modifier, color: Color = Texto) {
-    val forma = RoundedCornerShape(12.dp)
-    Box(
-        modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
             .clip(forma)
-            .background(Color(0xFF191919))
-            .border(1.dp, Color(0xFF2C2C2C), forma)
-            .clickable(onClick = alTocar)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .border(2.dp, borde, forma)
+            .clickable(role = Role.Button, onClick = alTocar)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp, if (icono == null) Alignment.CenterHorizontally else Alignment.Start),
+    ) {
+        if (icono != null) Icon(icono, null, Modifier.size(24.dp), tint = color)
+        Text(texto, color = color, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Un botón chico y redondeado, para acciones al lado de un título o sugerencias. */
+@Composable
+fun BotonChico(texto: String, alTocar: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(CircleShape)
+            .background(paleta.nota)
+            .clickable(role = Role.Button, onClick = alTocar)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(texto, color = color, fontSize = 13.sp)
+        Text(texto, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
+}
+
+/** Borrar pide un segundo toque. */
+@Composable
+fun BotonBorrar(texto: String, confirmando: Boolean, alPedir: () -> Unit, alConfirmar: () -> Unit) {
+    val color = paleta.alerta
+    Boton(
+        if (confirmando) "Tocá otra vez para borrar" else texto,
+        if (confirmando) alConfirmar else alPedir,
+        Modifier.testTag("borrar"),
+        color = color,
+        borde = color,
+    )
 }
 
 @Composable
 fun BotonIcono(icono: ImageVector, descripcion: String, alTocar: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = alTocar),
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = alTocar)
+            .semantics { contentDescription = descripcion },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icono, descripcion, Modifier.size(17.dp), tint = Color(0xFF9A9A9A))
+        Icon(icono, null, Modifier.size(24.dp))
     }
 }
 
+// ---- Campos ----
+
 @Composable
-fun BotonBorrar(confirmando: Boolean, alPedir: () -> Unit, alConfirmar: () -> Unit) {
-    if (confirmando) {
-        Boton("¿Borrar?", alConfirmar, color = Rojo)
-    } else {
-        BotonIcono(Iconos.Tacho, "Borrar", alPedir)
+fun Campo(
+    titulo: String,
+    valor: String,
+    alCambiar: (String) -> Unit,
+    ejemplo: String,
+    etiqueta: String,
+    modifier: Modifier = Modifier,
+    numerico: Boolean = false,
+    mayusculas: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+    alInicio: (@Composable () -> Unit)? = null,
+    grande: Boolean = false,
+) {
+    val foco = LocalFocusManager.current
+    val forma = RoundedCornerShape(16.dp)
+    val estilo = TextStyle(
+        color = paleta.texto,
+        fontSize = if (grande) 22.sp else 18.sp,
+        fontWeight = if (grande) FontWeight.SemiBold else FontWeight.Normal,
+        fontFamily = Rubik,
+    )
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Titulo(titulo)
+        BasicTextField(
+            value = valor,
+            onValueChange = alCambiar,
+            modifier = Modifier.fillMaxWidth().testTag(etiqueta).semantics { contentDescription = titulo },
+            singleLine = true,
+            textStyle = estilo,
+            cursorBrush = SolidColor(paleta.texto),
+            keyboardOptions = KeyboardOptions(
+                capitalization = if (numerico) KeyboardCapitalization.None else mayusculas,
+                keyboardType = if (numerico) KeyboardType.Decimal else KeyboardType.Text,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { foco.clearFocus() }),
+            decorationBox = { interior ->
+                Row(
+                    Modifier
+                        .clip(forma)
+                        .background(paleta.panel)
+                        .border(2.dp, paleta.campo, forma)
+                        .heightIn(min = 58.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    alInicio?.invoke()
+                    Box(Modifier.weight(1f)) {
+                        if (valor.isEmpty()) Text(ejemplo, style = estilo, color = paleta.suave, maxLines = 1)
+                        interior()
+                    }
+                }
+            },
+        )
     }
 }
 
-/** Selector `[ A | B | C ]`. */
+/** Un campo de plata, con «$» adelante. Acepta todo lo que entiende parsearMonto. */
 @Composable
-fun <T> Selector(opciones: List<Pair<T, String>>, elegida: T, alElegir: (T) -> Unit) {
-    val forma = RoundedCornerShape(14.dp)
-    Row(Modifier.clip(forma).background(Color(0xFF191919)).border(1.dp, Borde, forma)) {
-        for ((valor, nombre) in opciones) {
-            val activa = valor == elegida
+fun CampoMonto(titulo: String, valor: String, alCambiar: (String) -> Unit, etiqueta: String, modifier: Modifier = Modifier) {
+    Campo(
+        titulo, valor, alCambiar, "0", etiqueta, modifier,
+        numerico = true,
+        grande = true,
+        alInicio = { Text("$", fontSize = 22.sp, fontWeight = FontWeight.SemiBold) },
+    )
+}
+
+// ---- Elegir ----
+
+/** Algo para elegir: el valor, lo que se lee, y una aclaración si hace falta. */
+data class Opcion<T>(val valor: T, val nombre: String, val detalle: String? = null, val icono: ImageVector? = null)
+
+@Composable
+fun <T> BotonOpcion(
+    opcion: Opcion<T>,
+    activa: Boolean,
+    etiqueta: String,
+    alElegir: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    alto: Dp = 52.dp,
+) {
+    val forma = RoundedCornerShape(16.dp)
+    val centrada = opcion.detalle == null && opcion.icono == null
+    Row(
+        modifier
+            .clip(forma)
+            .background(if (activa) paleta.elegida else paleta.panel)
+            .border(if (activa) 3.dp else 2.dp, if (activa) paleta.bordeElegida else paleta.borde, forma)
+            .selectable(selected = activa, role = Role.RadioButton) { alElegir(opcion.valor) }
+            .testTag("$etiqueta-${opcion.nombre}")
+            .heightIn(min = alto)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp, if (centrada) Alignment.CenterHorizontally else Alignment.Start),
+    ) {
+        if (opcion.icono != null) Icon(opcion.icono, null, Modifier.size(28.dp))
+        Column(horizontalAlignment = if (centrada) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
-                nombre,
-                Modifier
-                    .clip(forma)
-                    .background(if (activa) Blanco else Color.Transparent)
-                    .clickable { alElegir(valor) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                color = if (activa) Negro else Color(0xFFB8B8B8),
-                fontSize = 13.sp,
-                maxLines = 1,
+                opcion.nombre,
+                fontSize = 17.sp,
+                lineHeight = 21.sp,
+                fontWeight = if (opcion.detalle != null) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = if (centrada) TextAlign.Center else null,
             )
+            if (opcion.detalle != null) {
+                Nota(opcion.detalle, color = if (activa) paleta.suaveElegida else paleta.suave)
+            }
         }
     }
 }
+
+/** Las opciones en columnas parejas. */
+@Composable
+fun <T> Opciones(
+    opciones: List<Opcion<T>>,
+    elegida: T,
+    etiqueta: String,
+    columnas: Int = 2,
+    alto: Dp = 52.dp,
+    alElegir: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (fila in opciones.chunked(columnas)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (o in fila) {
+                    BotonOpcion(o, o.valor == elegida, etiqueta, alElegir, Modifier.weight(1f), alto)
+                }
+                repeat(columnas - fila.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** «Hoy», «Ayer» u otro día del calendario. `null` es hoy. */
+@Composable
+fun ElegirDia(fecha: LocalDate?, hoy: LocalDate, etiqueta: String, textoOtro: (LocalDate) -> String, alElegir: (LocalDate?) -> Unit, alAbrir: () -> Unit) {
+    val dia = fecha ?: hoy
+    val otro = dia != hoy && dia != hoy.minusDays(1)
+    val opciones = listOf(
+        Opcion(0, "Hoy"),
+        Opcion(1, "Ayer"),
+        Opcion(2, if (otro) textoOtro(dia) else "Otro día"),
+    )
+    Opciones(opciones, if (otro) 2 else if (dia == hoy) 0 else 1, etiqueta, columnas = 3) {
+        when (it) {
+            0 -> alElegir(null)
+            1 -> alElegir(hoy.minusDays(1))
+            else -> alAbrir()
+        }
+    }
+}
+
+// ---- Calendario y reloj ----
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

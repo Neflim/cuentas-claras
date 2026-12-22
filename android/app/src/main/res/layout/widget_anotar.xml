@@ -11,7 +11,7 @@
         android:background="@drawable/widget_boton"
         android:gravity="center"
         android:text="+ Anotar"
-        android:textColor="#0A0A0A"
+        android:textColor="#0E1B22"
         android:textSize="15sp"
         android:textStyle="bold" />
 </FrameLayout>

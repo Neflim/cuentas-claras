@@ -132,6 +132,32 @@ class ComunTest {
     }
 
     @Test
+    fun elTecladoArmaElMonto() {
+        fun escribir(vararg teclas: String) = teclas.fold("") { t, tecla -> teclear(t, tecla) }
+        assertEquals("4500", escribir("4", "5", "0", "0"))
+        assertEquals("10000", escribir("1", "0", TECLA_MILES))
+        assertEquals("", escribir("0", TECLA_MILES))
+        assertEquals("45", escribir("4", "5", "0", TECLA_BORRAR))
+        assertEquals("", escribir(TECLA_BORRAR))
+        // Centavos: una sola coma y dos cifras.
+        assertEquals("10,55", escribir("1", "0", TECLA_COMA, "5", TECLA_COMA, "5", "9", TECLA_MILES))
+        assertEquals("0,5", escribir(TECLA_COMA, "5"))
+        assertEquals("999999999999", escribir(*Array(13) { "9" }))
+    }
+
+    @Test
+    fun loEscritoSeMuestraYSeGuardaIgual() {
+        assertEquals("\$0", montoEscrito(""))
+        assertEquals("\$12.500", montoEscrito("12500"))
+        assertEquals("\$1.234.567,5", montoEscrito("1234567,5"))
+        assertEquals("\$10,", montoEscrito("10,"))
+        assertEquals(1_000, parsearMonto("10,"))
+        for (centavos in listOf(1L, 1_050L, 450_000L, 123_456_789L)) {
+            assertEquals(centavos, parsearMonto(paraTeclado(centavos)))
+        }
+    }
+
+    @Test
     fun detectaVersionMasNuevaParaCadaVariante() {
         assertTrue(esVersionMasNueva("0.2.2", "0.2.1"))
         assertTrue(esVersionMasNueva("v0.2.10-build.20", "0.2.2"))

@@ -8,7 +8,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
 import io.github.neflim.cuentasclaras.CuentasViewModel
 import io.github.neflim.cuentasclaras.R
 import io.github.neflim.cuentasclaras.Variante
@@ -57,95 +61,96 @@ fun PantallaAjustes(vm: CuentasViewModel) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
 
-    Pagina {
-        if (Variante.ES_PAREJA) {
-            item {
-                Tarjeta {
-                    Titulo("Nombres")
-                    Nota("Nombre de ella")
-                    Campo(
-                        ella, { ella = it }, "Nombre", "nombre-ella", Modifier.fillMaxWidth(),
-                        mayusculas = KeyboardCapitalization.Words,
-                    )
-                    Nota("Tu nombre")
-                    Campo(
-                        yo, { yo = it }, "Tu nombre", "nombre-yo", Modifier.fillMaxWidth(),
-                        mayusculas = KeyboardCapitalization.Words,
-                    )
-                    BotonPrincipal("Guardar nombres", { vm.guardarNombres(ella, yo) }, Modifier.fillMaxWidth())
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item { Encabezado("Más cosas") }
+        item {
+            Panel(espacio = 12.dp) {
+                Titulo("¿Cómo la querés ver?")
+                Opciones(Apariencia.entries.map { Opcion(it, it.etiqueta) }, vm.apariencia, "apariencia", columnas = 1) {
+                    vm.elegirApariencia(it)
                 }
             }
         }
         item {
-            Tarjeta {
-                Titulo("Widgets")
-                Nota("Para ver las cuentas y anotar desde la pantalla de inicio.")
-                Boton(
-                    "Agregar widget de resumen",
-                    { sinAtajo = !agregarWidget(context, WidgetResumen::class.java) },
-                    Modifier.fillMaxWidth(),
-                )
-                Boton(
-                    "Agregar botón «Anotar»",
-                    { sinAtajo = !agregarWidget(context, WidgetAnotar::class.java) },
-                    Modifier.fillMaxWidth(),
-                )
-                if (sinAtajo) {
-                    Nota(
-                        "Tu pantalla de inicio no lo permite desde acá: mantené apretado un lugar vacío, " +
-                            "tocá Widgets y buscá ${stringResource(R.string.app_name)}.",
-                        color = Ambar,
-                    )
-                }
+            Panel(espacio = 12.dp) {
+                Titulo("¿Falta plata?")
+                Nota("Contás lo que hay de verdad y la app te dice si coincide con lo anotado.")
+                Boton("Contar la plata", { vm.abrirContar() }, Modifier.testTag("contar"))
             }
         }
         item {
-            Tarjeta {
+            Panel(espacio = 12.dp) {
                 Titulo("Tus datos")
                 Nota(
-                    "Quedan guardados en este teléfono. Guardá una copia cada tanto (por ejemplo en Drive): " +
+                    "Están guardados solo en este teléfono. Guardá una copia cada tanto, por ejemplo en Drive: " +
                         "si desinstalás la app, se borran.",
                 )
-                Boton(
-                    "Guardar una copia",
-                    { guardarCopia.launch("${Variante.PREFIJO_ARCHIVO}-${vm.hoy}.json") },
-                    Modifier.fillMaxWidth(),
-                )
-                Boton("Restaurar una copia", { confirmarRestaurar = true }, Modifier.fillMaxWidth())
-                Boton(
-                    "Exportar a Excel (CSV)",
-                    { exportar.launch("${Variante.PREFIJO_ARCHIVO}-${vm.hoy}.csv") },
-                    Modifier.fillMaxWidth(),
-                )
+                Boton("Guardar una copia", { guardarCopia.launch("${Variante.PREFIJO_ARCHIVO}-${vm.hoy}.json") })
+                Boton("Recuperar una copia", { confirmarRestaurar = true })
+                Boton("Pasar todo a Excel", { exportar.launch("${Variante.PREFIJO_ARCHIVO}-${vm.hoy}.csv") })
+            }
+        }
+        if (Variante.ES_PAREJA) {
+            item {
+                Panel(espacio = 12.dp) {
+                    Campo(
+                        "Primera persona", ella, { ella = it }, "Nombre", "nombre-ella",
+                        mayusculas = KeyboardCapitalization.Words,
+                    )
+                    Campo(
+                        "Segunda persona", yo, { yo = it }, "Nombre", "nombre-yo",
+                        mayusculas = KeyboardCapitalization.Words,
+                    )
+                    if (ella.trim() != vm.libro.nombreElla || yo.trim() != vm.libro.nombreYo) {
+                        BotonPrincipal("Guardar nombres", { vm.guardarNombres(ella, yo) })
+                    }
+                }
             }
         }
         item {
-            Tarjeta {
+            Panel(espacio = 12.dp) {
+                Titulo("En la pantalla de inicio del celular")
+                Nota("Para ver cuánto hay o anotar un gasto sin buscar la app.")
+                Boton("Agregar el resumen", { sinAtajo = !agregarWidget(context, WidgetResumen::class.java) })
+                Boton("Agregar el botón «Anotar»", { sinAtajo = !agregarWidget(context, WidgetAnotar::class.java) })
+                if (sinAtajo) {
+                    Recuadro(
+                        "Tu pantalla de inicio no lo permite desde acá: mantené apretado un lugar vacío, " +
+                            "tocá Widgets y buscá ${stringResource(R.string.app_name)}.",
+                    )
+                }
+            }
+        }
+        item {
+            Panel(espacio = 12.dp) {
                 Titulo(Variante.TITULO_ACERCA)
-                Nota("Versión $version")
-                Nota(Variante.DESCRIPCION_ACERCA)
+                Nota("Versión $version. ${Variante.DESCRIPCION_ACERCA}")
                 val nueva = vm.actualizacion
                 if (nueva != null) {
-                    Nota("Hay una versión nueva disponible: v${nueva.version}.", color = Verde)
+                    Parrafo("Hay una versión nueva: ${nueva.version}.", color = paleta.textoIngreso)
                     BotonPrincipal(
-                        "Descargar v${nueva.version}",
+                        "Descargar la nueva",
                         {
                             try {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(nueva.url)))
                             } catch (_: Exception) {
                             }
                         },
-                        Modifier.fillMaxWidth().testTag("descargar-actualizacion"),
+                        Modifier.testTag("descargar-actualizacion"),
                     )
                 } else {
                     Boton(
-                        if (vm.buscandoActualizacion) "Buscando actualizaciones…" else "Buscar actualizaciones",
+                        if (vm.buscandoActualizacion) "Buscando…" else "Buscar una versión nueva",
                         { if (!vm.buscandoActualizacion) vm.buscarActualizaciones() },
-                        Modifier.fillMaxWidth().testTag("buscar-actualizacion"),
+                        Modifier.testTag("buscar-actualizacion"),
                     )
                 }
                 vm.estadoActualizacion?.let { texto ->
-                    Nota(texto, color = if (vm.errorActualizacion) Rojo else Verde)
+                    Nota(texto, color = if (vm.errorActualizacion) paleta.alerta else paleta.textoIngreso)
                 }
             }
         }
@@ -154,7 +159,7 @@ fun PantallaAjustes(vm: CuentasViewModel) {
     if (confirmarRestaurar) {
         AlertDialog(
             onDismissRequest = { confirmarRestaurar = false },
-            title = { Text("¿Restaurar una copia?") },
+            title = { Text("¿Recuperar una copia?") },
             text = { Text(Variante.AVISO_RESTAURAR) },
             confirmButton = {
                 TextButton(onClick = {

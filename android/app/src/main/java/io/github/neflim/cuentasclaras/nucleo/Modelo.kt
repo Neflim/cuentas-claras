@@ -274,9 +274,20 @@ data class Libro(
             pases.any { it.de == id || it.a == id } ||
             deudas.any { d -> d.entroA == id || d.tarjeta == id || d.pagos.any { it.de == id } }
 
+    private fun sinSaldoInicial(id: Long): Libro =
+        copy(ingresos = ingresos.filterNot { it.cuenta == id && it.tipo == TipoIngreso.SaldoInicial })
+
+    /** Sin usar, o con solo cuánta plata había al empezar: borrarla no pierde gastos ni ingresos. */
+    fun sePuedeBorrar(id: Long): Boolean {
+        val c = cuenta(id) ?: return false
+        val unica = !c.esTarjeta && cuentasConSaldo.count { !Variante.ES_PAREJA || it.dueno == c.dueno } == 1
+        return !unica && !sinSaldoInicial(id).enUso(id)
+    }
+
     fun borrarCuenta(id: Long): Libro {
         val c = cuenta(id) ?: return this
-        if (enUso(id)) throw Aviso("«${c.nombre}» tiene movimientos anotados: no se puede borrar")
+        val limpio = sinSaldoInicial(id)
+        if (limpio.enUso(id)) throw Aviso("«${c.nombre}» tiene movimientos anotados: no se puede borrar")
         if (Variante.ES_PAREJA) {
             if (!c.esTarjeta && conSaldoDe(c.dueno) == 1) {
                 throw Aviso("${nombre(c.dueno)} tiene que quedarse con al menos una cuenta")
@@ -286,7 +297,7 @@ data class Libro(
                 throw Aviso("Tiene que quedar al menos una cuenta")
             }
         }
-        return copy(cuentas = cuentas.filterNot { it.id == id })
+        return limpio.copy(cuentas = cuentas.filterNot { it.id == id })
     }
 
     // ---- Gastos ----
