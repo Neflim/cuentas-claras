@@ -108,7 +108,7 @@ class PantallasTest {
     private fun tocar(vararg etiquetas: String) {
         for (e in etiquetas) {
             // El aviso tapa lo de abajo unos segundos: se cierra tocándolo, como haría cualquiera.
-            if (e != "deshacer" && compose.onAllNodesWithTag("deshacer").fetchSemanticsNodes().isNotEmpty()) {
+            if (e != "deshacer" && compose.onAllNodesWithTag("aviso").fetchSemanticsNodes().isNotEmpty()) {
                 compose.onNodeWithTag("aviso").performClick()
             }
             nodo(e).performClick()

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -241,7 +242,17 @@ private fun FilaCuenta(vm: CuentasViewModel, libro: Libro, cuenta: Cuenta, saldo
     ) {
         Icon(iconoDe(cuenta.tipo), null, Modifier.size(26.dp))
         Text(cuenta.nombre, Modifier.weight(1f), fontSize = 17.sp, lineHeight = 21.sp)
-        Text(texto, color = color, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        // Un monto nunca se corta; las palabras sí pueden pasar a otro renglón con la letra grande.
+        val esMonto = texto.any { it.isDigit() }
+        Text(
+            texto,
+            if (esMonto) Modifier else Modifier.weight(1.4f, fill = false),
+            color = color,
+            fontSize = 17.sp,
+            lineHeight = 21.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
+        )
         Icon(Iconos.Siguiente, null, Modifier.size(18.dp), tint = paleta.suave)
     }
 }
