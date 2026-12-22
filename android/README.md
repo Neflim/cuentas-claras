@@ -4,7 +4,7 @@ App de gastos, sueldo, cuentas y deudas hecha en Kotlin con Jetpack Compose y wi
 
 Desde esta misma carpeta se compilan las **dos variantes** usando Product Flavors de Gradle:
 
-- **`pareja`** (`io.github.neflim.cuentasclaras`, nombre **Cuentas Claras**): para dos personas, compatible con el `datos.json` de la [versión de PC](../pc/).
+- **`pareja`** (`io.github.neflim.cuentasclaras`, nombre **Cuentas Claras**): para dos personas.
 - **`individual`** (`io.github.neflim.cuentasclaras.individual`, nombre **Cuentas Solo**): para una sola persona, con colores por tipo de cuenta.
 
 ## Instalar
@@ -16,7 +16,7 @@ Entrá a la [página de descarga](https://cuentas-claras-f2x.pages.dev/) desde e
 
 ## Widgets
 
-En **Ajustes** hay un botón para agregar cada uno (o mantené apretado un lugar vacío en la pantalla de inicio → Widgets):
+En **Más** hay un botón para agregar cada uno (o mantené apretado un lugar vacío en la pantalla de inicio → Widgets):
 
 - **Resumen de cuentas**: saldos, gasto de hoy y de la semana, deudas y un botón «+ Anotar gasto».
 - **Anotar gasto**: solo el botón.

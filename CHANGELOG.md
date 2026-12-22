@@ -2,7 +2,7 @@
 
 Qué cambió en cada versión de Cuentas Claras. Lo más nuevo va arriba.
 
-## 0.3.0
+## 0.3.0 (22/12/2026)
 
 Rediseño de Android (Para dos e Individual) para que se entienda a la primera. Los datos que ya
 tenías quedan igual: se instala encima y aparece todo.
@@ -18,6 +18,7 @@ tenías quedan igual: se instala encima y aparece todo.
   tarjeta. Al tocar una cuenta se corrige cuánto hay, se le cambia el nombre o se borra.
 - **Apariencia clara y oscura**: sigue la del celular, o se elige en «Más».
 - Letra más grande y botones más fáciles de tocar en todas las pantallas.
+- La versión de PC deja de publicarse: Cuentas Claras sigue solo en Android.
 
 ## 0.2.2 (15/12/2026)
 

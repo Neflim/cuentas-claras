@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 // Las cuentas: qué se guarda y cómo se calcula. No sabe nada de Android.
-// Es el mismo modelo que la versión de PC (pc/src/modelo.rs).
+// Es el mismo modelo que la versión de PC (rama version-pc, pc/src/modelo.rs).
 
 /** Error pensado para mostrárselo tal cual a la persona. */
 class Aviso(mensaje: String) : Exception(mensaje)

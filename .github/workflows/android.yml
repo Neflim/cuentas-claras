@@ -134,6 +134,7 @@ jobs:
             local TAG="$1"
             local APK="$2"
             local TITULO="$3"
+            local ULTIMO="$4"
             local ARCHIVO="$(basename "$APK")"
             {
               echo "Bajá ${ARCHIVO} desde el teléfono y abrilo para instalarlo."
@@ -146,22 +147,24 @@ jobs:
                 echo "$CAMBIOS"
               fi
             } > notas.md
-            # --latest=false: «el último release» del repo sigue siendo el de PC.
+            # «El último release» del repo es la individual, la que usa la mayoría.
             if gh release view "$TAG" >/dev/null 2>&1; then
               gh release upload "$TAG" "$APK" --clobber
               gh release edit "$TAG" --notes-file notas.md
             else
               gh release create "$TAG" "$APK" --target "$GITHUB_SHA" \
-                --title "$TITULO" --notes-file notas.md --latest=false
+                --title "$TITULO" --notes-file notas.md --latest="$ULTIMO"
             fi
           }
 
           publicar \
             "android-v${VERSION}-build.${GITHUB_RUN_NUMBER}" \
             "apks/cuentas-claras.apk" \
-            "Cuentas Claras Android ${VERSION} (build ${GITHUB_RUN_NUMBER})"
+            "Cuentas Claras Android ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            false
 
           publicar \
             "individual-v${VERSION}-build.${GITHUB_RUN_NUMBER}" \
             "apks/cuentas-claras-individual.apk" \
-            "Cuentas Claras Individual ${VERSION} (build ${GITHUB_RUN_NUMBER})"
+            "Cuentas Claras Individual ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            true
