@@ -23,13 +23,16 @@
 
 ## Qué hace
 
+En Android (la versión de PC conserva sus pantallas de siempre):
+
 | Pantalla | Para qué |
 |---|---|
-| **Anotar** | Qué compraste, dónde, cuándo y de dónde salió la plata (efectivo, banco, billeteras virtuales, tarjeta en cuotas o plata prestada). Una compra puede dividirse entre varias cuentas. |
-| **Resumen** | Total por semana (lunes a domingo) y por mes, comparación con el período anterior, desglose por cuenta y gráfico día por día. |
-| **Plata** | Cuentas con nombre propio (Mercado Pago, Ualá, banco, tarjeta…), ingresos, **pasar plata** entre cuentas sin contarlo como gasto y **«¿Cuadra la plata?»** para detectar faltantes. |
-| **Deudas** | Lo que debés, a quién, en cuántas cuotas y cuándo vence la próxima, con pagos parciales. Las compras con tarjeta o plata prestada se anotan solas. |
-| **Ajustes** | Copias de seguridad (`.json`), exportación a Excel (`.csv`), nombres (en versión pareja) y widgets en Android. |
+| **Inicio** | Cuánto hay en total y en cada lugar (efectivo, bancos, billeteras, tarjetas), los botones para anotar un gasto o plata que entró, y lo último anotado. |
+| **Mis gastos** | Total por semana (lunes a domingo) y por mes, comparación con el período anterior, de qué cuenta salió y gráfico día por día. |
+| **Lo que debo** | A quién, en cuántas cuotas y cuándo vence la próxima, con pagos parciales. Las compras con tarjeta o plata prestada se anotan solas. |
+| **Más** | Apariencia clara u oscura, **«¿Falta plata?»** para detectar faltantes, copias de seguridad (`.json`), exportación a Excel (`.csv`) y widgets. |
+
+Una compra puede dividirse entre varias cuentas, y **pasar plata** de una a otra no cuenta como gasto.
 
 Los montos se pueden escribir como `10000`, `10.000`, `10mil`, `10k`, `6.500,50` o `10.50`.
 
@@ -74,4 +77,5 @@ Para detalles de firma de APKs y emulador, ver [`android/README.md`](android/REA
 
 - Diseño inspirado en [Download Any](https://github.com/Neflim/download-any).
 - Íconos de [Lucide](https://lucide.dev) (licencia ISC).
+- Tipografía [Rubik](https://github.com/googlefonts/rubik) ([licencia OFL](android/licencias/Rubik-OFL.txt)).
 - [GPUI](https://www.gpui.rs/) y [gpui-component](https://github.com/longbridge/gpui-component) (Apache-2.0).

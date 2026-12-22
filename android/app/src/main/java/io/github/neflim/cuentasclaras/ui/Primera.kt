@@ -67,7 +67,8 @@ fun PantallaPrimera(vm: CuentasViewModel) {
     val f = vm.primera
     val puedeVolver = f.agregando != null || f.paso == FormPrimera.Paso.Montos ||
         (Variante.ES_PAREJA && f.paso == FormPrimera.Paso.Lugares)
-    BackHandler(enabled = puedeVolver) { vm.volverPrimera() }
+    val volver: () -> Unit = { vm.volverPrimera() }
+    BackHandler(enabled = puedeVolver, onBack = volver)
 
     val quien = if (Variante.ES_PAREJA) "${f.nombre(f.persona)}, " else ""
     fun pregunta(texto: String) = if (quien.isEmpty()) texto else quien + texto.replaceFirstChar { it.lowercase() }
@@ -91,7 +92,7 @@ fun PantallaPrimera(vm: CuentasViewModel) {
         }
         FormPrimera.Paso.Lugares -> Paso(
             vm, pregunta("¿Dónde tenés tu plata?"), "Tocá todo lo que uses. Después podés agregar más.",
-            if (Variante.ES_PAREJA) ({ vm.volverPrimera() }) else null, "Seguir",
+            if (Variante.ES_PAREJA) volver else null, "Seguir",
             debajo = {
                 Nota("No te pedimos claves ni datos del banco.", Modifier.align(Alignment.CenterHorizontally))
                 if (!Variante.ES_PAREJA) YaTengoCopia(vm)
@@ -123,7 +124,7 @@ fun PantallaPrimera(vm: CuentasViewModel) {
         }
         FormPrimera.Paso.Montos -> Paso(
             vm, pregunta("¿Cuánto tenés hoy?"), "Si no sabés justo, poné más o menos. Se puede corregir.",
-            { vm.volverPrimera() },
+            volver,
             if (Variante.ES_PAREJA && f.persona == Persona.Ella) "Seguir con ${f.nombre(Persona.Yo)}" else "Listo, empezar",
         ) {
             for (l in f.lugares.filter { it.tipo != TipoCuenta.Tarjeta }) {

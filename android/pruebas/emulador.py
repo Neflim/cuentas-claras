@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Instala el APK en un emulador, carga datos de ejemplo, usa la app y saca capturas.
 
-Uso: emulador.py <pareja|individual> <apk> <carpeta-de-capturas>. Lo corre GitHub Actions.
+Uso: emulador.py <pareja|individual> <apk> <carpeta-de-capturas>. Lo corre GitHub Actions con
+los APK de release. Con los de prueba (debug) también anda en un emulador sin permisos de root.
 """
 
 import datetime
@@ -19,7 +20,9 @@ if len(sys.argv) != 4 or sys.argv[1] not in ("pareja", "individual"):
 VARIANTE, apk, salida = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 ES_PAREJA = VARIANTE == "pareja"
 
+DE_PRUEBA = "debug" in apk or "prueba" in apk
 PAQUETE = "io.github.neflim.cuentasclaras" if ES_PAREJA else "io.github.neflim.cuentasclaras.individual"
+PAQUETE += ".prueba" if DE_PRUEBA else ""
 ACTIVIDAD = f"{PAQUETE}/io.github.neflim.cuentasclaras.MainActivity"
 DATOS = f"/data/data/{PAQUETE}/files/datos.json"
 PREFIJO_ARCHIVO = "cuentas-claras-" if ES_PAREJA else "mis-cuentas-"
@@ -80,13 +83,14 @@ def tocar_nodo(nodo):
 
 
 def tocar(patron):
-    """Toca un elemento; si no está a la vista, desliza para encontrarlo."""
-    for _ in range(5):
-        nodo = buscar(patron, intentos=3)
+    """Toca un elemento; si no está a la vista, desliza para abajo y después para arriba."""
+    for vuelta in range(14):
+        nodo = buscar(patron, intentos=2)
         if nodo is not None:
             return tocar_nodo(nodo)
         cerrar_teclado()
-        shell("input swipe 540 1300 540 600 300")
+        de, a = (1300, 700) if vuelta < 6 else (700, 1300)
+        shell(f"input swipe 540 {de} 540 {a} 300")
         time.sleep(1)
     captura("fallo")
     for n in nodos():
@@ -119,6 +123,10 @@ def datos_de_ejemplo():
     archivo.write_text(texto)
     adb("push", str(archivo), "/data/local/tmp/datos.json")
     shell(f"am force-stop {PAQUETE}")
+    if DE_PRUEBA:
+        shell(f"chmod 644 /data/local/tmp/datos.json; run-as {PAQUETE} mkdir -p files")
+        shell(f"run-as {PAQUETE} cp /data/local/tmp/datos.json files/datos.json")
+        return
     dueno = shell(f"stat -c %u /data/data/{PAQUETE}").strip()
     shell(
         f"mkdir -p /data/data/{PAQUETE}/files && cp /data/local/tmp/datos.json {DATOS} && "
@@ -134,7 +142,56 @@ def escribir(campo, texto):
 
 
 def datos():
-    return json.loads(shell(f"cat {DATOS}"))
+    return json.loads(shell(f"run-as {PAQUETE} cat files/datos.json" if DE_PRUEBA else f"cat {DATOS}"))
+
+
+def monto(*teclas):
+    """Escribe un monto con el teclado de la app y sigue."""
+    for tecla in teclas:
+        tocar(f"tecla-{tecla}")
+    tocar("seguir")
+
+
+def cuenta(campo, nombre, dueno="Yo"):
+    """Elige una cuenta. En pareja están separadas por persona."""
+    tocar(re.escape(f"{campo}-{dueno}-{nombre}" if ES_PAREJA else f"{campo}-{nombre}"))
+
+
+def primera_vez():
+    """Las preguntas del principio, hasta llegar a Inicio con el total."""
+    captura("01-primera-vez")
+    if ES_PAREJA:
+        escribir("primera-ella", "Ana")
+        escribir("primera-yo", "Leo")
+        tocar("Seguir")
+    tocar("lugar-Mercado Pago")
+    tocar("agregar-Banco")
+    captura("01-otro-banco")
+    tocar("sugerencia-Banco Nación")
+    tocar("Agregar")
+    tocar("agregar-Tarjeta")
+    tocar("sugerencia-Visa")
+    tocar("Agregar")
+    captura("01-lugares")
+    tocar("Seguir")
+    escribir("tengo-Efectivo", "58000")
+    escribir("tengo-Mercado Pago", "135000")
+    escribir("tengo-Banco Nación", "585000")
+    captura("01-montos")
+    if ES_PAREJA:
+        tocar("Seguir con Leo")
+        tocar("Seguir")
+        escribir("tengo-Efectivo", "20000")
+    tocar("Listo, empezar")
+    captura("01-inicio-nuevo")
+    guardado = datos()
+    nombres = [c["nombre"] for c in guardado["cuentas"]]
+    total = sum(i["monto"] for i in guardado["ingresos"])
+    if not {"Efectivo", "Mercado Pago", "Banco Nación", "Visa"} <= set(nombres):
+        raise SystemExit(f"Faltan cuentas de la primera vez: {nombres}")
+    if total != (79_800_000 if ES_PAREJA else 77_800_000):
+        raise SystemExit(f"La plata de la primera vez quedó mal: {total}")
+    print("Primera vez completa:", nombres)
 
 
 def gasto_llamado(detalle):
@@ -147,43 +204,42 @@ def gasto_llamado(detalle):
 def anotar_un_gasto():
     """Como lo haría una persona que entra desde el widget."""
     abrir("anotar", espera=4)
-    captura("02-anotar-con-teclado")
-    shell("input text Alfajor")
-    cerrar_teclado()
-    if ES_PAREJA:
-        tocar(re.escape("fuente-0-Efectivo (Yo)"))
-        cuenta_esperada = 8
-    else:
-        tocar(re.escape("fuente-0-Billetera virtual"))
-        cuenta_esperada = 13
-    escribir("monto-0", "500")
-    tocar("Anotar gasto")
+    captura("02-cuanto")
+    monto("5", "0", "0")
+    escribir("detalle", "Alfajor")
+    cuenta("fuente", "Efectivo" if ES_PAREJA else "Billetera virtual")
+    captura("03-detalle")
+    tocar("guardar")
     captura("03-anotado")
+    cuenta_esperada = 8 if ES_PAREJA else 13
     _, gasto, _ = gasto_llamado("Alfajor")
     if gasto is None or gasto["salio"] != [{"cuenta": cuenta_esperada, "monto": 50000}]:
         raise SystemExit(f"El gasto no quedó bien guardado: {gasto}")
     print("Gasto anotado y guardado:", gasto)
+    # El aviso dura unos segundos: si el emulador está lento puede haberse ido.
+    boton = buscar("deshacer", intentos=1)
+    if boton is None:
+        print("  (el botón de deshacer ya no estaba)")
+        return
+    tocar_nodo(boton)
+    if gasto_llamado("Alfajor")[1] is not None:
+        raise SystemExit("«Deshacer» no sacó el gasto")
+    print("Deshacer verificado")
 
 
 def compra_de_ejemplo():
     """Una parte con cuenta propia y otra prestada, usando el botón «000»."""
     abrir("anotar", espera=4)
-    shell("input text Maruchan")
-    cerrar_teclado()
-    if ES_PAREJA:
-        tocar(re.escape("fuente-0-Efectivo (Ella)"))
-        cuenta_esperada = 7
-    else:
-        tocar(re.escape("fuente-0-Efectivo"))
-        cuenta_esperada = 11
-    escribir("monto-0", "10")
-    tocar(re.escape("monto-0-000"))
-    tocar(re.escape("+ Pagué una parte con otra cuenta"))
-    tocar(re.escape("fuente-1-Prestada"))
-    escribir("monto-1", "6")
-    tocar(re.escape("monto-1-000"))
+    monto("1", "6", "000")
+    escribir("detalle", "Maruchan")
+    cuenta("fuente", "Efectivo", "Ella")
+    tocar("mas-detalles")
+    tocar("dividir")
+    tocar("otra-0-Plata prestada")
+    escribir("otra-monto-0", "6000")
     escribir("acreedor", "Pedro")
-    tocar("Anotar gasto")
+    tocar("guardar")
+    cuenta_esperada = 7 if ES_PAREJA else 11
     _, gasto, deuda = gasto_llamado("Maruchan")
     if not gasto or gasto["salio"] != [{"cuenta": cuenta_esperada, "monto": 1_000_000}] or gasto["prestado"] != 600_000:
         raise SystemExit(f"La compra de ejemplo quedó mal: {gasto}")
@@ -194,24 +250,23 @@ def compra_de_ejemplo():
 
 def tarjeta_en_cuotas():
     """Agregar una tarjeta y comprar en 3 cuotas."""
-    abrir("plata")
-    tocar(re.escape("+ Agregar cuenta"))
-    escribir("cuenta-nombre", "Visa")
+    abrir("inicio")
+    tocar("agregar-cuenta")
     tocar(re.escape("cuenta-tipo-Tarjeta de crédito"))
-    tocar("Guardar")
+    escribir("cuenta-nombre", "Visa")
+    captura("04-agregar-tarjeta")
+    tocar("guardar-cuenta")
     visa = next((c for c in datos()["cuentas"] if c["nombre"] == "Visa"), None)
     if visa is None or visa["tipo"] != "Tarjeta":
         raise SystemExit(f"No se agregó la tarjeta: {datos()['cuentas']}")
 
     abrir("anotar", espera=4)
-    shell("input text Zapatillas")
-    cerrar_teclado()
-    tocar("fuente-0-Visa")
-    escribir("monto-0", "90")
-    tocar(re.escape("monto-0-000"))
+    monto("9", "0", "000")
+    escribir("detalle", "Zapatillas")
+    cuenta("fuente", "Visa")
     tocar("cuotas-3")
     captura("04-con-tarjeta")
-    tocar("Anotar gasto")
+    tocar("guardar")
     _, gasto, deuda = gasto_llamado("Zapatillas")
     if not gasto or gasto["salio"] != [{"cuenta": visa["id"], "monto": 9_000_000}]:
         raise SystemExit(f"La compra con tarjeta quedó mal: {gasto}")
@@ -224,19 +279,20 @@ def tarjeta_en_cuotas():
 
 def pasar_plata():
     """Sacar del cajero: la plata cambia de lugar sin ser un gasto."""
-    abrir("plata")
     antes = datos()
+    abrir("inicio")
+    tocar("pase")
+    monto("1", "000")
     if ES_PAREJA:
-        tocar(re.escape("pase-de-Efectivo (Ella)"))
-        tocar(re.escape("pase-a-Efectivo (Yo)"))
+        cuenta("de", "Efectivo", "Ella")
+        cuenta("a", "Efectivo", "Yo")
         esperado = (7, 8)
     else:
-        tocar("pase-de-Banco")
-        tocar("pase-a-Efectivo")
+        cuenta("de", "Banco")
+        cuenta("a", "Efectivo")
         esperado = (12, 11)
-    escribir("pase-monto", "1000")
-    tocar("Pasar")
     captura("12-pasar-plata")
+    tocar("guardar")
     guardado = datos()
     pase = guardado["pases"][-1]
     if len(guardado["pases"]) != len(antes.get("pases", [])) + 1 or pase["monto"] != 100_000:
@@ -248,7 +304,7 @@ def pasar_plata():
 
 def exportar_a_excel():
     abrir("ajustes")
-    tocar(re.escape("Exportar a Excel (CSV)"))
+    tocar("Pasar todo a Excel")
     tocar("save|guardar")
     time.sleep(2)
     nombres = shell("ls /sdcard/Download").split()
@@ -282,11 +338,11 @@ def guardar_una_copia():
 
 def restaurar_la_copia(nombre, contenido):
     abrir("ajustes")
-    tocar("Restaurar una copia")
+    tocar("Recuperar una copia")
     tocar("Elegir archivo")
     tocar(re.escape(nombre))
     time.sleep(2)
-    if json.loads(shell(f"cat {DATOS}")) != contenido:
+    if datos() != contenido:
         captura("fallo-restaurar")
         raise SystemExit("Los datos restaurados no son los de la copia")
     print("Copia restaurada: los datos volvieron a como estaban")
@@ -294,8 +350,8 @@ def restaurar_la_copia(nombre, contenido):
 
 def probar_widgets():
     for boton, nombre in (
-        ("Agregar widget de resumen", "resumen"),
-        ("Agregar botón «Anotar»", "anotar"),
+        ("Agregar el resumen", "resumen"),
+        ("Agregar el botón «Anotar»", "anotar"),
     ):
         abrir("ajustes")
         tocar(re.escape(boton))
@@ -313,7 +369,7 @@ def probar_widgets():
         raise SystemExit("No veo el widget de resumen en la pantalla de inicio")
     tocar_nodo(boton)
     time.sleep(3)
-    if buscar("detalle") is None:
+    if buscar("tecla-1") is None:
         raise SystemExit("El botón del widget no abrió la pantalla de anotar")
     captura("10-desde-el-widget")
 
@@ -326,19 +382,21 @@ def revisar_caidas():
 
 
 try:
-    adb("root")
+    if not DE_PRUEBA:
+        adb("root")
     adb("wait-for-device")
     adb("logcat", "-b", "crash", "-c")
     adb("install", "-r", apk)
+    shell(f"pm clear {PAQUETE}")
     abrir("inicio", espera=6)
-    captura("01-primera-vez")
+    primera_vez()
 
     datos_de_ejemplo()
-    abrir("inicio", espera=5)
-    captura("04-inicio")
-    for numero, pantalla in enumerate(("resumen", "plata", "deudas", "ajustes"), start=5):
-        abrir(pantalla)
-        captura(f"{numero:02}-{pantalla}")
+    for apariencia, noche in (("clara", "no"), ("oscura", "yes")):
+        shell(f"cmd uimode night {noche}")
+        for numero, pantalla in enumerate(("inicio", "resumen", "deudas", "ajustes"), start=5):
+            abrir(pantalla, espera=4)
+            captura(f"{numero:02}-{pantalla}-{apariencia}")
     copia = guardar_una_copia()
     exportar_a_excel()
     pasar_plata()

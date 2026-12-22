@@ -2,6 +2,23 @@
 
 Qué cambió en cada versión de Cuentas Claras. Lo más nuevo va arriba.
 
+## 0.3.0
+
+Rediseño de Android (Para dos e Individual) para que se entienda a la primera. Los datos que ya
+tenías quedan igual: se instala encima y aparece todo.
+
+- **Inicio nuevo**: cuánto tenés en total, dónde está y dos botones grandes, «Gasté plata» y
+  «Me entró plata». Abajo, todo lo último que anotaste junto.
+- **Anotar es más corto**: primero el monto, con un teclado grande, y después en qué y con qué.
+  Lo que casi nunca hace falta (dónde, hora, dividir entre cuentas) está en «Agregar más detalles».
+- **Deshacer**: después de anotar, cambiar o borrar algo, se puede volver atrás.
+- **Primera vez guiada**: la app pregunta dónde tenés plata y cuánta, y deja todo listo. Si ya la
+  usabas en otro teléfono, ahí mismo podés recuperar tu copia.
+- **Agregar una cuenta y poner cuánto hay es un solo paso**, con cualquier banco, billetera o
+  tarjeta. Al tocar una cuenta se corrige cuánto hay, se le cambia el nombre o se borra.
+- **Apariencia clara y oscura**: sigue la del celular, o se elige en «Más».
+- Letra más grande y botones más fáciles de tocar en todas las pantallas.
+
 ## 0.2.2 (15/12/2026)
 
 Actualizaciones en 1 clic desde PC y botón de actualización en Android (Pareja e Individual).
