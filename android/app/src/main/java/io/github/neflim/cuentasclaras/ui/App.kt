@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -160,6 +161,9 @@ private fun Barra(vm: CuentasViewModel) {
         Triple(Pantalla.Deudas, Iconos.Calendario, segun("Lo que debo", "Deudas")),
         Triple(Pantalla.Ajustes, Iconos.Menu, "Más"),
     )
+    // Con la letra del celular muy grande los nombres no entrarían: acá crece hasta un 15 %.
+    val escala = LocalDensity.current.fontScale
+    val letra = (14f * minOf(escala, 1.15f) / escala).sp
     Row(Modifier.fillMaxWidth().background(paleta.panel).padding(horizontal = 6.dp, vertical = 6.dp)) {
         for ((destino, icono, nombre) in secciones) {
             val activa = vm.pantalla == destino
@@ -194,7 +198,7 @@ private fun Barra(vm: CuentasViewModel) {
                 }
                 Text(
                     nombre,
-                    fontSize = 14.sp,
+                    fontSize = letra,
                     fontWeight = if (activa) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                 )

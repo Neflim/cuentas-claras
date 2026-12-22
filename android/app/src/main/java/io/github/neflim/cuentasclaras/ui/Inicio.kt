@@ -5,9 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -96,7 +98,7 @@ fun PantallaInicio(vm: CuentasViewModel) {
                     }
                 }
                 Row(
-                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp),
+                    Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp).height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     BotonGrande(
@@ -179,7 +181,8 @@ private fun RowScope.BotonGrande(
     Column(
         Modifier
             .weight(1f)
-            .height(124.dp)
+            .fillMaxHeight()
+            .heightIn(min = 124.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(fondo)
             .clickable(role = Role.Button, onClick = alTocar)
@@ -188,7 +191,7 @@ private fun RowScope.BotonGrande(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Icon(icono, null, Modifier.size(34.dp), tint = tintaIcono)
-        Text(texto, color = tinta, fontSize = 22.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        Text(texto, Modifier.padding(top = 10.dp), color = tinta, fontSize = 22.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -106,7 +106,13 @@ class PantallasTest {
     }
 
     private fun tocar(vararg etiquetas: String) {
-        for (e in etiquetas) nodo(e).performClick()
+        for (e in etiquetas) {
+            // El aviso tapa lo de abajo unos segundos: se cierra tocándolo, como haría cualquiera.
+            if (e != "deshacer" && compose.onAllNodesWithTag("deshacer").fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithTag("aviso").performClick()
+            }
+            nodo(e).performClick()
+        }
         compose.waitForIdle()
     }
 
@@ -179,7 +185,9 @@ class PantallasTest {
             tocarTexto("Seguir")
         }
         captura("02-lugares")
-        tocar("lugar-Mercado Pago", "agregar-Banco", "sugerencia-Banco Nación")
+        tocar("lugar-Mercado Pago", "agregar-Banco")
+        captura("03-que-banco")
+        tocar("sugerencia-Banco Nación")
         tocarTexto("Agregar")
         tocar("agregar-Banco")
         escribir("lugar-nombre", "Banco Macro")
@@ -288,7 +296,8 @@ class PantallasTest {
         captura("50-tarjeta")
         tocar("guardar")
         val deuda = guardado().deudas.last()
-        assertEquals(listOf(3, 6_000_000L), listOf<Any>(deuda.cuotas, deuda.monto))
+        assertEquals(3, deuda.cuotas)
+        assertEquals(6_000_000L, deuda.monto)
 
         abrir("deudas")
         tocar("pagar-Juan")
@@ -417,8 +426,9 @@ class PantallasTest {
         captura("95-deuda")
         tocar("guardar")
         val d = guardado().deudas.last()
-        assertEquals(listOf(12, 4, 9_000_000L), listOf<Any>(d.cuotas, d.cuotaActual, d.restante))
+        assertEquals(12, d.cuotas)
+        assertEquals(4, d.cuotaActual)
+        assertEquals(9_000_000L, d.restante)
         captura("96-deudas")
     }
-
 }
