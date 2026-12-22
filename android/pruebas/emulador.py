@@ -92,12 +92,17 @@ def tocar(patron):
         de, a = (1300, 700) if vuelta < 6 else (700, 1300)
         shell(f"input swipe 540 {de} 540 {a} 300")
         time.sleep(1)
-    captura("fallo")
+    mostrar_pantalla("fallo")
+    raise SystemExit(f"No encontré «{patron}» en la pantalla")
+
+
+def mostrar_pantalla(nombre):
+    """Deja a la vista qué había en la pantalla cuando algo no salió."""
+    captura(nombre)
     for n in nodos():
         visto = [n.get(a, "") for a in ("resource-id", "text", "content-desc")]
         if any(visto):
             print("  en pantalla:", visto, n.get("bounds"))
-    raise SystemExit(f"No encontré «{patron}» en la pantalla")
 
 
 def cerrar_teclado():
@@ -201,6 +206,17 @@ def gasto_llamado(detalle):
     return guardado, gasto, deuda
 
 
+def esperar_gasto(detalle, intentos=8):
+    """El emulador puede tardar en guardar: se mira varias veces antes de darlo por perdido."""
+    for _ in range(intentos):
+        guardado, gasto, deuda = gasto_llamado(detalle)
+        if gasto is not None:
+            return guardado, gasto, deuda
+        time.sleep(1)
+    mostrar_pantalla(f"fallo-{detalle}")
+    return guardado, None, None
+
+
 def anotar_un_gasto():
     """Como lo haría una persona que entra desde el widget."""
     abrir("anotar", espera=4)
@@ -212,7 +228,7 @@ def anotar_un_gasto():
     tocar("guardar")
     captura("03-anotado")
     cuenta_esperada = 8 if ES_PAREJA else 13
-    _, gasto, _ = gasto_llamado("Alfajor")
+    _, gasto, _ = esperar_gasto("Alfajor")
     if gasto is None or gasto["salio"] != [{"cuenta": cuenta_esperada, "monto": 50000}]:
         raise SystemExit(f"El gasto no quedó bien guardado: {gasto}")
     print("Gasto anotado y guardado:", gasto)
@@ -238,9 +254,10 @@ def compra_de_ejemplo():
     tocar("otra-0-Plata prestada")
     escribir("otra-monto-0", "6000")
     escribir("acreedor", "Pedro")
+    captura("09-dividido")
     tocar("guardar")
     cuenta_esperada = 7 if ES_PAREJA else 11
-    _, gasto, deuda = gasto_llamado("Maruchan")
+    _, gasto, deuda = esperar_gasto("Maruchan")
     if not gasto or gasto["salio"] != [{"cuenta": cuenta_esperada, "monto": 1_000_000}] or gasto["prestado"] != 600_000:
         raise SystemExit(f"La compra de ejemplo quedó mal: {gasto}")
     if not deuda or deuda["monto"] != 600_000 or deuda["acreedor"] != "Pedro":
@@ -267,7 +284,7 @@ def tarjeta_en_cuotas():
     tocar("cuotas-3")
     captura("04-con-tarjeta")
     tocar("guardar")
-    _, gasto, deuda = gasto_llamado("Zapatillas")
+    _, gasto, deuda = esperar_gasto("Zapatillas")
     if not gasto or gasto["salio"] != [{"cuenta": visa["id"], "monto": 9_000_000}]:
         raise SystemExit(f"La compra con tarjeta quedó mal: {gasto}")
     if not deuda or (deuda["tarjeta"], deuda["cuotas"], deuda["monto"]) != (visa["id"], 3, 9_000_000):
