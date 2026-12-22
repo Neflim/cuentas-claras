@@ -65,6 +65,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "2g" }
+        }
+    }
 }
 
 dependencies {
@@ -78,4 +85,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // En el teléfono org.json viene con Android; en las pruebas hay que traerlo.
     testImplementation("org.json:json:20250517")
+    // PantallasTest abre la app de verdad sin emulador y saca una captura de cada pantalla.
+    testImplementation(compose)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
